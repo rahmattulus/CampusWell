@@ -4,7 +4,7 @@ Panduan desain antarmuka untuk platform CampusWell (Habit Tracker + CDSS + Telem
 - **Stack frontend:** Laravel Blade + Tailwind CSS (Alpine.js untuk interaksi ringan, Livewire opsional untuk chat)
 - **Mode tampilan:** Light mode saja (MVP)
 - **Bahasa antarmuka:** Indonesia
-- **Status dokumen:** v1.0. Field parameter CDS mengikuti Spesifikasi CDS v1; akan disesuaikan setelah CDS v2.1 final dan validasi ahli.
+- **Status dokumen:** v1.1 (revisi: tampilan mahasiswa responsif penuh di semua ukuran layar, tidak lagi hanya mobile). Field parameter CDS mengikuti Spesifikasi CDS v1; akan disesuaikan setelah CDS v2.1 final dan validasi ahli.
 
 ---
 
@@ -17,20 +17,36 @@ Panduan desain antarmuka untuk platform CampusWell (Habit Tracker + CDSS + Telem
 5. **Jelas sebelum cantik (sisi dokter/admin).** Hierarki visual tegas, kontras tinggi, label eksplisit, minim animasi, mudah dipindai saat sibuk.
 6. **Status tidak hanya warna.** Setiap status memakai warna + ikon + teks agar tetap terbaca (aksesibilitas).
 7. **Skrining, bukan diagnosis.** Setiap hasil CDS memuat disclaimer klinis yang konsisten.
+8. **Responsif di semua layar (mahasiswa).** Satu basis kode, tiga pola layout (ringkas, menengah, luas). Fungsi dan isi sama di semua ukuran; yang berubah hanya tata letak dan bentuk navigasi. Tidak ada fitur yang hanya tersedia di ponsel.
 
 ---
 
 ## 2. Platform, Breakpoint, dan Pendekatan Responsif
 
-| Peran | Pendekatan | Target utama | Fallback |
+| Peran | Pendekatan | Target utama | Perilaku di ukuran lain |
 | :--- | :--- | :--- | :--- |
-| Mahasiswa | **Mobile-first** | 360–430 px (ponsel) | Tablet/desktop: konten dipusatkan, lebar maks 480 px dengan latar kanvas di sisi |
+| Mahasiswa | **Responsif penuh** (satu basis kode, tiga pola layout) | 360 px hingga ≥ 1440 px (ponsel, tablet, laptop, monitor) | Lihat 2.1; tidak ada ukuran yang "tidak didukung" |
 | Dokter | **Desktop-first** | ≥ 1280 px | Tablet (768–1279): sidebar menciut jadi ikon; < 768: layout satu kolom dengan tab (hanya untuk keadaan darurat) |
 | Admin | **Desktop-first** | ≥ 1280 px | Sama seperti dokter |
 
 **Breakpoint Tailwind (default):** `sm 640`, `md 768`, `lg 1024`, `xl 1280`, `2xl 1536`.
 
-- Mahasiswa: tulis kelas dasar untuk mobile, tambah `md:`/`lg:` hanya untuk memusatkan kontainer.
+### 2.1 Tiga Pola Layout Mahasiswa
+
+| Kelas layar | Lebar | Navigasi | Kolom konten | Modal |
+| :--- | :--- | :--- | :--- | :--- |
+| **Ringkas** | < 768 px (dasar, `sm` untuk ponsel besar/landscape) | Bottom nav melayang | 1 kolom | Bottom sheet |
+| **Menengah** | 768–1023 px (`md`) | Rail ikon kiri 72 px | 2 kolom | Modal tengah |
+| **Luas** | ≥ 1024 px (`lg`, `xl`, `2xl`) | Sidebar kiri 248 px (ikon + label) | Grid 12 kolom | Modal tengah |
+
+### 2.2 Aturan Implementasi
+
+- **Penulisan kelas:** Tailwind bersifat mobile-first, jadi kelas dasar = layout ringkas, `md:` = menengah, `lg:` = luas. "Mobile-first" di sini hanya urutan penulisan kelas, **bukan batas desain**.
+- **Satu view per halaman.** Jangan membuat view terpisah per perangkat; gunakan kelas responsif. Deteksi hanya lewat lebar viewport dan media `hover`/`pointer`, bukan user-agent.
+- **Navigasi satu sumber.** Komponen `x-student-nav` membaca satu daftar menu (Beranda, Riwayat, Konsultasi, Profil) dan merendernya sebagai bottom nav (`md:hidden`), rail (`hidden md:flex lg:hidden`), atau sidebar (`hidden lg:flex`).
+- **Orientasi:** pada ponsel landscape (tinggi < 500 px) bottom nav mengecil menjadi 56 px dan modal memakai hampir seluruh tinggi layar.
+- **Lebar minimum 320 px** tanpa scroll horizontal. Pada zoom 200% atau teks diperbesar, layout otomatis turun ke pola yang lebih kecil dan tidak ada konten terpotong.
+- **Konten tidak meregang tanpa batas:** kontainer ada batas lebar (lihat 5.1), paragraf maks ±70 karakter (`max-w-prose`).
 - Dokter/Admin: tulis untuk `lg:`/`xl:` lalu tangani penyusutan di bawahnya.
 
 ---
@@ -87,6 +103,14 @@ Panduan desain antarmuka untuk platform CampusWell (Habit Tracker + CDSS + Telem
 
 Minimum ukuran teks isi: 14 px (dokter/admin), 15 px (mahasiswa).
 
+**Skala responsif (mahasiswa):** hanya token judul yang membesar; teks isi tetap agar nyaman dibaca.
+
+| Token | Ringkas (< `md`) | Menengah (`md`) | Luas (≥ `lg`) |
+| :--- | :--- | :--- | :--- |
+| `display` | 56 / 60 | 60 / 64 | 64 / 68 |
+| `h1` | 28 / 34 | 30 / 38 | 32 / 40 |
+| `h2`, `body`, `caption` | tetap | tetap | tetap |
+
 ### 3.3 Radius, Jarak, Bayangan
 
 - **Radius:** `card 24px` (mahasiswa) / `card 16px` (dokter/admin), `control 12px`, `pill 9999px`, `chip 9999px`.
@@ -135,44 +159,60 @@ Implementasi sebagai Blade anonymous component (`resources/views/components/...`
 | **Button sekunder** | `bg-surface border border-line text-ink`, bentuk sama. |
 | **Button bahaya** | `bg-status-risk-bg text-status-risk-fg`, untuk aksi destruktif. |
 | **Icon button** | Lingkaran 44×44, `bg-surface`, ikon 20 px (seperti tombol `…`, cari, kembali pada referensi). |
-| **FAB "+"** | Lingkaran hitam 56 px, kanan atas judul Beranda, membuka **modal Habit Tracker** (M-04). |
+| **FAB "+" / tombol Isi Log** | Ringkas: lingkaran hitam 56 px, kanan atas judul Beranda. Menengah dan luas: tombol pil hitam berlabel "+ Isi log hari ini" di header halaman (bukan ikon saja). Keduanya membuka **modal Habit Tracker** (M-04). |
 | **Slider** | Track 8 px, thumb 28 px hitam, nilai terkini ditampilkan besar di kanan label. Hit area ≥ 44 px. |
 | **Segmented / angka** | Baris tombol sama lebar (0–5, 1–5); yang aktif hitam, teks putih. |
 | **Chip pilihan ganda** | Pil `h-10 px-4`; aktif `bg-ink text-white`; tidak aktif `bg-surface border-line`. |
 | **Badge status CDS** | Pil kecil sesuai tabel status (warna + ikon + teks). |
 | **Alert banner** | Kartu dengan strip kiri 4 px sesuai status, ikon, judul tebal, penjelasan 1–2 kalimat, tombol aksi. |
 | **Tabel (dokter/admin)** | Header `caption` huruf besar kecil abu, baris tinggi 48 px, hover `surface-soft`, kolom aksi rata kanan. |
-| **Bottom nav (mahasiswa)** | Bar membulat `bg-lavender rounded-full` melayang 12 px dari tepi bawah; item aktif = lingkaran hitam dengan ikon putih. |
+| **Navigasi mahasiswa** (`x-student-nav`) | Tiga bentuk dari satu daftar menu. **Ringkas:** bottom nav `bg-lavender rounded-full` melayang 12 px dari tepi bawah (lebar `calc(100% - 24px)`, maks 480 px, terpusat); item aktif = lingkaran hitam, ikon putih. **Menengah:** rail ikon kiri 72 px, putih, tooltip label, item aktif lingkaran hitam. **Luas:** sidebar 248 px, putih: logo, 4 item ikon + label (aktif `bg-ink text-white rounded-full`), kartu profil mini di bawah. Rail dan sidebar `sticky`, tinggi layar penuh. |
 | **Sidebar (dokter/admin)** | Lebar 248 px, putih, item aktif `bg-ink text-white rounded-control`; menciut 72 px (ikon) di bawah `xl`. |
-| **Bubble chat** | Mahasiswa: `bg-ink text-white` kanan; dokter: `bg-surface-soft` kiri; radius 20, ekor 6 px; stempel waktu `caption`. |
-| **Modal / bottom sheet** (`x-modal`) | Mobile: bottom sheet dengan handle; desktop: modal tengah 440–480 px; latar gelap 40%. Header dan footer menempel, isi bergulir, focus trap, `Esc` menutup (kecuali varian yang ditandai wajib dipilih). Dipakai untuk M-04 (form tracker) dan M-05 (hasil CDS); dua modal tidak tampil bersamaan, M-04 menutup lalu M-05 terbuka. |
-| **Toast** | Kanan atas (desktop) / atas tengah (mobile), 4 detik, ikon + teks. |
+| **Bubble chat** | Mahasiswa: `bg-ink text-white` kanan; dokter: `bg-surface-soft` kiri; radius 20, ekor 6 px; stempel waktu `caption`. Lebar maks bubble 80% (ringkas) / 65% dan maks 560 px (≥ `lg`). |
+| **Modal / bottom sheet** (`x-modal`) | Ringkas (< `md`): bottom sheet dengan handle; ≥ `md`: modal tengah 440–480 px; ponsel landscape (tinggi < 500 px): hampir penuh layar; latar gelap 40%. Header dan footer menempel, isi bergulir, focus trap, `Esc` menutup (kecuali varian yang ditandai wajib dipilih). Dipakai untuk M-04 (form tracker) dan M-05 (hasil CDS); dua modal tidak tampil bersamaan, M-04 menutup lalu M-05 terbuka. |
+| **Toast** | Kanan atas (≥ `md`) / atas tengah (< `md`), 4 detik, ikon + teks. |
 | **Skeleton / empty / error** | Setiap daftar dan grafik punya tiga keadaan: memuat (skeleton abu), kosong (ilustrasi ikon + teks + aksi), gagal (pesan + "Coba lagi"). |
 | **Form field** | Label di atas, tinggi 48 px, radius 12, border `line`, fokus ring 2 px `ink`; pesan galat merah di bawah field. |
+| **Grid halaman** (`x-page-grid`) | `grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4 lg:grid-cols-12 lg:gap-6`; anak memakai `lg:col-span-*`. Dipakai semua halaman mahasiswa. |
+| **Drawer samping** (`x-drawer`) | Hanya ≥ `md`: panel kanan 400 px untuk detail (mis. detail log). Di layar ringkas detail tampil sebagai bottom sheet atau halaman penuh. Fokus terkunci, `Esc` menutup. |
 
 **Disclaimer klinis (standar):** *"Hasil ini merupakan skrining awal dan bukan diagnosis. Keputusan diagnosis dan terapi ditentukan oleh dokter."* Tampil kecil di bawah setiap alert dan hasil evaluasi.
 
 ---
 
-## 5. Tampilan Mahasiswa (Mobile-First)
+## 5. Tampilan Mahasiswa (Responsif Penuh)
+
+Tampilan mahasiswa dirancang untuk semua ukuran layar. Fungsi, urutan informasi, dan teks sama di semua ukuran; yang menyesuaikan adalah tata letak dan bentuk navigasi (pola pada 2.1). Uraian halaman di 5.2 menjelaskan isi dan perilaku utama, dan setiap halaman memiliki butir **Responsif** untuk layar menengah dan luas.
 
 ### 5.1 Kerangka Layout
-- Kontainer `max-w-[480px] mx-auto px-4`, latar `canvas`.
-- Header: avatar kiri, tombol cari dan menu kanan (mengikuti referensi). Judul besar `h1` gaya "Kesehatanmu hari ini" di bawahnya.
-- Konten berupa tumpukan kartu membulat dengan jarak 12 px.
-- **Bottom nav (4 item):** Beranda · Riwayat · Konsultasi · Profil. Habit Tracker bukan halaman, melainkan **modal** yang dibuka dari FAB "+" di Beranda atau tombol "Isi sekarang" pada kartu log harian.
-- Padding bawah konten 96 px agar tidak tertutup bottom nav; hormati `env(safe-area-inset-bottom)`.
+
+| Elemen | Ringkas (< 768) | Menengah (768–1023) | Luas (≥ 1024) |
+| :--- | :--- | :--- | :--- |
+| Navigasi | Bottom nav 4 item | Rail ikon 72 px di kiri | Sidebar 248 px di kiri |
+| Header | Avatar kiri, tombol cari dan menu kanan; judul besar `h1` gaya "Kesehatanmu hari ini" di bawahnya | Topbar: `h1` kiri; cari, notifikasi, avatar kanan; tombol "+ Isi log hari ini" | Sama dengan menengah; kolom cari lebih lebar (320 px) |
+| Kontainer | `w-full px-4` (`sm`: `px-6`, maks 640 px terpusat) | `px-6`, `max-w-[880px] mx-auto` | `px-8`, `max-w-[1200px] mx-auto` (`2xl`: 1320 px) di sisi kanan sidebar |
+| Kolom | 1 | 2 | 12 (gap 24 px) |
+| Jarak antar kartu | 12 px | 16 px | 24 px |
+| Padding bawah | 96 px + `env(safe-area-inset-bottom)` | 32 px | 32 px |
+| Modal | Bottom sheet | Modal tengah | Modal tengah |
+
+- Latar `canvas` di semua ukuran; kartu tetap membulat 24 px.
+- Habit Tracker tetap **modal**, dibuka dari FAB "+" (ringkas), tombol berlabel "+ Isi log hari ini" (≥ `md`), atau tombol "Isi sekarang" pada kartu log harian.
+- Menu navigasi sama di semua ukuran: Beranda · Riwayat · Konsultasi · Profil (satu daftar di `x-student-nav`).
+- Antarmuka dapat dipakai dengan sentuhan, mouse, maupun keyboard (hover, fokus, `Esc`), bukan hanya sentuhan.
 
 ### 5.2 Daftar Halaman
 
 #### M-01 · Login
 - Logo + judul "Masuk ke CampusWell", field NIM dan kata sandi, tombol primer "Masuk", tautan "Lupa kata sandi" dan "Daftar".
 - Galat: pesan di bawah field; akun belum diverifikasi admin → banner info "Akunmu menunggu verifikasi NIM".
+- **Responsif:** ringkas = layar penuh; menengah = kartu tengah 440 px di atas `canvas`; luas = layout terbagi dua (kiri panel `sage` berisi logo dan tagline, kanan form maks 400 px). Layout `guest` dipakai bersama M-02.
 
 #### M-02 · Registrasi
 - Langkah 1: nama, NIM, email kampus, kata sandi (indikator kekuatan).
 - Langkah 2: **Profil kesehatan dasar / faktor risiko** (wajib diisi; daftar field final menunggu CDS v2.1).
 - Indikator langkah di atas (2 titik). Setelah selesai: layar "Menunggu verifikasi admin".
+- **Responsif:** pola sama dengan M-01. Pada ≥ `lg`, field profil kesehatan (langkah 2) disusun 2 kolom.
 
 #### M-03 · Beranda ("Kesehatanmu hari ini")
 Urutan kartu dari atas:
@@ -182,15 +222,19 @@ Urutan kartu dari atas:
 4. **Alert aktif** (bila ada): banner Perlu Perhatian/Perhatian Mandiri dengan aksi "Konsultasi Dokter".
 5. **Kartu Konsultasi** (`lavender`): sesi aktif/terakhir atau "Lihat dokter tersedia".
 - Keadaan kosong (pengguna baru): ilustrasi sederhana + "Mulai catat kebiasaanmu hari ini".
+- **Responsif:**
+  - **Ringkas:** urutan 1–5 di atas, tersusun 1 kolom.
+  - **Menengah (2 kolom):** Alert aktif (bila ada) naik ke puncak dengan lebar penuh; Kartu Kesejahteraan lebar penuh; tiga kartu mini 3 kolom; "Log hari ini" dan Konsultasi masing-masing 1 kolom.
+  - **Luas (12 kolom):** kolom kiri (8): Kartu Kesejahteraan dengan grafik 7 hari lebih besar (label sumbu tampil) dan tiga kartu mini. Kolom kanan (4): Alert aktif, "Log hari ini", Kartu Konsultasi. Tombol "+ Isi log hari ini" di header.
 
 #### M-04 · Modal Form Habit Tracker
 Form tampil sebagai **modal di atas Beranda**, bukan halaman terpisah.
 
 **Perilaku modal**
-- **Mobile:** bottom sheet hampir penuh (tinggi 92 vh), sudut atas membulat 28 px, handle di puncak. **Desktop (≥ `md`):** modal tengah lebar 480 px, tinggi maks 90 vh.
+- **Ringkas (< `md`):** bottom sheet hampir penuh (tinggi 92 vh), sudut atas membulat 28 px, handle di puncak. **Menengah dan luas (≥ `md`):** modal tengah lebar 480 px, tinggi maks 90 vh, tanpa handle. **Ponsel landscape (tinggi < 500 px):** modal hampir setinggi layar dengan header dan footer menempel. Slider dan segmented dapat dioperasikan dengan mouse dan keyboard (tombol panah), bukan hanya sentuhan.
 - **Header menempel:** judul "Log Hari Ini", tanggal, tombol tutup (X).
 - **Isi bergulir** di tengah; **footer menempel** berisi tombol primer "Simpan & Lihat Hasil" (satu-satunya aksi primer).
-- **Menutup:** tombol X, `Esc`, tarik ke bawah (mobile), atau ketuk latar. Bila sudah ada isian → dialog kecil "Buang isian hari ini?" (Buang / Lanjut mengisi). Bila belum ada isian → langsung tertutup.
+- **Menutup:** tombol X, `Esc`, tarik ke bawah (hanya bottom sheet di layar sentuh), atau ketuk latar. Bila sudah ada isian → dialog kecil "Buang isian hari ini?" (Buang / Lanjut mengisi). Bila belum ada isian → langsung tertutup.
 - Fokus berpindah ke modal saat dibuka dan dikunci di dalamnya (focus trap); fokus kembali ke tombol pemicu saat ditutup. Latar halaman tidak dapat digulir selama modal terbuka.
 - Bila log hari ini sudah ada, tombol pemicu berubah menjadi "Ubah log hari ini" dan modal terbuka dengan nilai tersimpan.
 
@@ -210,7 +254,7 @@ Form tampil sebagai **modal di atas Beranda**, bukan halaman terpisah.
 - Galat simpan/jaringan: toast "Gagal menyimpan, coba lagi" di dalam modal; isian tidak hilang.
 
 #### M-05 · Modal Hasil Evaluasi CDS
-Muncul **otomatis** begitu form M-04 berhasil disimpan, sebagai modal kedua (bottom sheet dengan tinggi menyesuaikan isi di mobile; modal tengah 440 px di desktop). Tidak ada halaman hasil terpisah.
+Muncul **otomatis** begitu form M-04 berhasil disimpan, sebagai modal kedua (bottom sheet dengan tinggi menyesuaikan isi di layar ringkas (< `md`); modal tengah 440 px mulai `md`). Tidak ada halaman hasil terpisah.
 
 | Varian | Tampilan | Aksi |
 | :--- | :--- | :--- |
@@ -230,34 +274,50 @@ Muncul **otomatis** begitu form M-04 berhasil disimpan, sebagai modal kedua (bot
 - Kartu `sky` berisi grafik garis tren (tidur) dengan titik terpilih; kartu `lavender` untuk pola makan (bar frekuensi); rentang harian dan rata-rata di kartu kecil.
 - Daftar log harian di bawah, tiap baris: tanggal, ringkasan, badge status. Ketuk → detail log.
 - Kalimat ringkasan otomatis ("Tidurmu rata-rata 5j 40m minggu ini").
+- **Responsif:** ringkas = kartu grafik bertumpuk, daftar log berupa baris kartu. Menengah = kartu grafik tidur dan pola makan berdampingan (2 kolom), daftar log di bawahnya; detail log terbuka di drawer kanan. Luas = grafik berdampingan di atas, daftar log berbentuk tabel (tanggal, tidur, makan, stres, status) di bawah, detail log di drawer kanan. Tinggi grafik 160 / 200 / 240 px.
 
 #### M-07 · Daftar Dokter
 - Daftar kartu dokter: foto/inisial, nama, spesialisasi/bagian, jadwal praktik, titik status Online/Offline.
 - Dokter online di atas; dokter offline dinonaktifkan dengan keterangan jadwal berikutnya.
 - Bila datang dari alert CDS: banner di atas "Ringkasan habit & alert akan dikirim ke dokter".
 - Aksi per kartu: "Mulai Konsultasi" (hanya jika online).
+- **Responsif:** kartu dokter tersusun 1 / 2 / 3 kolom (ringkas / menengah / luas); banner alert CDS selalu selebar penuh di atas daftar.
 
 #### M-08 · Konfirmasi Sebelum Chat
-- Bottom sheet: dokter terpilih, daftar lampiran otomatis (ringkasan habit 7 hari, jenis alert), kolom keluhan singkat (opsional), tombol primer "Kirim Permintaan".
+- Bottom sheet (ringkas) atau modal tengah 480 px (≥ `md`): dokter terpilih, daftar lampiran otomatis (ringkasan habit 7 hari, jenis alert), kolom keluhan singkat (opsional), tombol primer "Kirim Permintaan".
 
 #### M-09 · Menunggu Dokter
 - Status tiket: *Menunggu → Diterima → Berlangsung → Selesai / Kedaluwarsa*.
 - Hitung mundur **30 menit** sebelum tiket kedaluwarsa. Saat kedaluwarsa: layar info + tombol "Pilih dokter lain".
+- **Responsif:** pada ≥ `md` konten berupa satu kartu terpusat maks 480 px di atas `canvas`; hitung mundur tetap menjadi elemen terbesar.
 
 #### M-10 · Ruang Chat
 - Header: tombol kembali, nama dokter, titik status, menu `…`.
 - Kartu **ringkasan terlampir** (dapat dilipat) di puncak percakapan: grafik mini 7 hari + badge alert.
 - Daftar bubble, indikator mengetik, status terkirim/dibaca, kolom input menempel bawah dengan tombol kirim bulat hitam.
 - Saat sesi ditutup dokter: banner "Sesi selesai", input dinonaktifkan, tampil catatan/rekomendasi dokter dalam kartu.
+- **Responsif:** ringkas = layar penuh dengan kartu ringkasan terlampir yang dapat dilipat. Menengah = area chat selebar konten, kartu ringkasan tetap dapat dilipat. Luas = dua panel: chat di tengah (maks 720 px) dan **panel ringkasan terlampir** 320 px di kanan yang selalu terlihat (grafik 7 hari, badge alert, disclaimer), sehingga kartu lipat tidak dipakai. Input chat: `Enter` kirim, `Shift+Enter` baris baru pada perangkat dengan keyboard.
 
 #### M-11 · Riwayat Konsultasi
 - Daftar sesi (tanggal, dokter, status). Detail: percakapan hanya-baca + catatan dokter + rekomendasi rujukan.
+- **Responsif:** ringkas = daftar lalu halaman detail. Luas (≥ `lg`) = master-detail: daftar 360 px di kiri, detail di kanan, sesi pertama terpilih otomatis.
 
 #### M-12 · Notifikasi
 - Daftar: hasil evaluasi, tiket diterima/ditutup, pengingat isi log harian. Titik biru untuk belum dibaca.
+- **Responsif:** ringkas dan menengah = halaman daftar. Luas = ikon lonceng di topbar membuka popover 360 px berisi notifikasi terbaru dengan tautan "Lihat semua" ke halaman penuh (maks 720 px terpusat).
 
 #### M-13 · Profil dan Pengaturan
 - Data akun, profil kesehatan dasar (dapat diperbarui), pengaturan notifikasi/pengingat, ubah kata sandi, keluar, informasi privasi dan disclaimer klinis.
+- **Responsif:** ringkas = daftar menu lalu subhalaman. Menengah dan luas = dua kolom: navigasi bagian (Akun, Profil kesehatan, Notifikasi, Keamanan, Privasi) di kiri 240 px, form di kanan, maks 960 px terpusat.
+
+### 5.3 Aturan Responsif Umum (Mahasiswa)
+
+- **Grafik:** Chart.js dengan `responsive: true` dan `maintainAspectRatio: false`; tinggi ditentukan kontainer (160 / 200 / 240 px). Label sumbu dan nilai ditampilkan penuh di layar luas, disingkat di ringkas.
+- **Tabel ke kartu:** di layar ringkas tabel diganti baris kartu; di ≥ `md` memakai `x-data-table`.
+- **Grid:** gunakan `x-page-grid`; jangan menetapkan lebar piksel tetap pada kartu.
+- **Hover dan fokus:** gaya hover dibungkus `@media (hover: hover)` agar tidak menempel di layar sentuh; fokus keyboard selalu terlihat.
+- **Konsistensi:** komponen (kartu, badge, alert, chip, slider) sama di semua ukuran; hanya ukuran jarak dan jumlah kolom yang berubah.
+- **Pergantian ukuran/rotasi:** state (isian form, posisi gulir, modal terbuka) dipertahankan; modal berpindah dari bottom sheet ke modal tengah tanpa kehilangan isian.
 
 ---
 
@@ -363,13 +423,17 @@ Kerangka layout sama dengan dokter (sidebar + topbar) agar pola navigasi konsist
 | Aksi destruktif | Dialog konfirmasi dengan tombol bahaya |
 | Sesi kedaluwarsa (login) | Arahkan ke login, simpan halaman tujuan |
 | Real-time chat | Pesan masuk otomatis (Reverb/Pusher atau polling) + indikator "terhubung kembali" |
+| Ubah ukuran layar / rotasi | Isian form, draf chat, dan posisi gulir dipertahankan; layout berganti pola tanpa memuat ulang halaman |
 
 ---
 
 ## 9. Aksesibilitas
 
 - Kontras teks ≥ 4,5:1 (teks `ink` di atas semua latar pastel memenuhi); teks `ink-mute` hanya untuk label non-kritis.
-- Target sentuh ≥ 44×44 px di mobile.
+- Target sentuh ≥ 44×44 px pada layar sentuh (`pointer: coarse`); di desktop minimal 36×36 px dengan jarak antar kontrol yang cukup.
+- Tidak ada scroll horizontal pada lebar 320 px; konten tetap terbaca pada zoom 200% dan teks diperbesar.
+- Navigasi (bottom nav, rail, sidebar) memakai landmark `nav` dengan `aria-label`, item aktif `aria-current="page"`.
+- Slider dan segmented dapat dioperasikan dengan keyboard (panah) dan mouse, tidak hanya sentuhan.
 - Fokus keyboard terlihat (ring 2 px `ink`) di semua kontrol; urutan tab logis.
 - Status CDS selalu ikon + teks + warna. Grafik memakai label nilai, tidak hanya warna.
 - Semua input punya `label` terkait; pesan galat dibaca pembaca layar (`aria-live="polite"`).
@@ -391,9 +455,9 @@ Kerangka layout sama dengan dokter (sidebar + topbar) agar pola navigasi konsist
 ```
 resources/views/
 ├── layouts/
-│   ├── student.blade.php      # mobile shell + bottom nav
+│   ├── student.blade.php      # shell responsif: bottom nav (< md) / rail (md) / sidebar (≥ lg)
 │   ├── staff.blade.php        # sidebar + topbar (dokter & admin)
-│   └── guest.blade.php        # login/registrasi
+│   └── guest.blade.php        # login/registrasi (kartu tengah; terbagi dua di ≥ lg)
 ├── components/
 │   ├── card.blade.php
 │   ├── button.blade.php
@@ -405,7 +469,10 @@ resources/views/
 │   ├── chip-group.blade.php
 │   ├── chat-bubble.blade.php
 │   ├── data-table.blade.php
-│   └── empty-state.blade.php
+│   ├── empty-state.blade.php
+│   ├── student-nav.blade.php  # satu daftar menu, tiga bentuk (bottom nav / rail / sidebar)
+│   ├── drawer.blade.php
+│   └── page-grid.blade.php
 ├── student/   (home, history, doctors, chat, profile; modal: tracker-modal, cds-result-modal)
 ├── doctor/    (dashboard, requests, consultation, patients, schedule)
 └── admin/     (dashboard, users, cds-rules, audit-log, system)
@@ -414,18 +481,19 @@ resources/views/
 - Satu sumber kebenaran warna status: komponen `badge-status` dan `alert-cds` menerima prop `level` (`normal|self|risk`).
 - Jangan menulis kelas warna heksa langsung di view; pakai token Tailwind.
 - Grafik: Chart.js dengan warna dari token yang sama.
+- Tidak ada view terpisah per perangkat (mis. `student-mobile.blade.php`); satu view per halaman dengan kelas responsif Tailwind.
 
 ---
 
 ## 12. Urutan Pengerjaan UI (usulan)
 
-1. Siapkan `tailwind.config.js`, font, dan layout (`student`, `staff`, `guest`).
+1. Siapkan `tailwind.config.js`, font, dan layout (`student`, `staff`, `guest`); layout `student` dengan `x-student-nav` tiga bentuk dan `x-page-grid` langsung dibuat responsif sejak awal.
 2. Bangun komponen dasar: card, button, badge-status, alert-cds, slider, segmented, chip.
-3. Halaman mahasiswa inti: Beranda → komponen `x-modal` → Modal Habit Tracker (M-04) → Modal Hasil CDS (M-05, 3 varian) → Riwayat.
+3. Halaman mahasiswa inti: Beranda → komponen `x-modal` → Modal Habit Tracker (M-04) → Modal Hasil CDS (M-05, 3 varian) → Riwayat. Setiap halaman dicek di tiga kelas layar sebelum lanjut.
 4. Alur konsultasi mahasiswa: Daftar dokter → Konfirmasi → Menunggu → Chat.
 5. Dokter: layout staff → Dashboard → Permintaan → Ruang Konsultasi → Tutup Sesi.
 6. Admin: Manajemen pengguna → Konfigurasi CDS → Log audit.
-7. Login/registrasi, notifikasi, profil, lalu uji responsif dan aksesibilitas.
+7. Login/registrasi, notifikasi, profil, lalu uji responsif dan aksesibilitas. Uji pada lebar 360, 390, 430, 768, 1024, 1280, 1440 px; ponsel landscape (844×390); zoom 200%; dan navigasi keyboard-only di desktop.
 
 ---
 
@@ -434,4 +502,5 @@ resources/views/
 - Field profil faktor risiko (M-02) dan parameter tambahan (mis. kesegaran bangun, suasana hati) menunggu spesifikasi CDS v2.1.
 - Ambang dan teks alert dapat berubah setelah validasi ahli; teks diambil dari konfigurasi, bukan ditulis permanen di view.
 - Tidak ada panggilan video/suara pada MVP; tombol serupa tidak ditampilkan.
-- Logo, ilustrasi, dan foto dokter belum ditentukan (gunakan inisial sebagai pengganti).
+- Logo, ilustrasi, dan foto dokter belum ditentukan (gunakan inisial sebagai pengganti). Panel kiri login (≥ `lg`) sementara memakai blok `sage` + ikon.
+- Rail ikon pada layar menengah perlu dicoba di tablet nyata; bila terasa sempit, alternatifnya top tab bar.
