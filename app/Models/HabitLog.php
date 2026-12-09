@@ -21,6 +21,11 @@ class HabitLog extends Model
         'stress_level',
         'complaints',
         'freshness',
+        'severity',
+        'daily_flags',
+        'complaint_detail',
+        'infection_hints',
+        'red_flags',
     ];
 
     protected function casts(): array
@@ -34,6 +39,11 @@ class HabitLog extends Model
             'stress_level' => 'integer',
             'complaints' => 'array',
             'freshness' => 'integer',
+            'severity' => 'integer',
+            'daily_flags' => 'array',
+            'complaint_detail' => 'array',
+            'infection_hints' => 'array',
+            'red_flags' => 'array',
         ];
     }
 
@@ -47,4 +57,3 @@ class HabitLog extends Model
         return $this->hasOne(CdsEvaluation::class);
     }
 }
-

@@ -77,7 +77,7 @@ class DatabaseSeeder extends Seeder
             'p1_gastric_history' => 'Ya',
             'p2_smoking' => 'Tidak',
             'p3_nsaid_usage' => 'Kadang',
-            'p4_chronic_conditions' => null,
+            'c4_comorbidities' => null,
             'consent_at' => now(),
         ]);
 
@@ -90,16 +90,17 @@ class DatabaseSeeder extends Seeder
             'password' => Hash::make('password'),
         ]);
 
-        // 4. Inisialisasi Versi Konfigurasi CDS v2.1.0
+        // 4. Inisialisasi Versi Konfigurasi CDS v2.2.0
         $configPath = config_path('cds_config.json');
         if (File::exists($configPath)) {
-            $configJson = json_decode(File::get($configPath), true);
-            CdsConfigVersion::create([
-                'version' => '2.1.0',
+            $configJson = json_decode(File::get($configPath), true, 512, JSON_THROW_ON_ERROR);
+            CdsConfigVersion::updateOrCreate([
+                'version' => '2.2.0',
+            ], [
                 'config_json' => $configJson,
                 'changed_by' => $admin->id,
                 'approved_by_expert' => true,
-                'notes' => 'Konfigurasi bawaan sistem v2.1.0 draf ahli',
+                'notes' => 'Konfigurasi bawaan sistem CDS v2.2.0 final',
             ]);
         }
 

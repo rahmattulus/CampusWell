@@ -2,15 +2,18 @@
     <x-slot:title>Pendaftaran Mahasiswa - CampusWell</x-slot:title>
 
     <div x-data="{
-        step: {{ $errors->hasAny(['p1_gastric_history', 'p2_smoking', 'p3_nsaid_usage', 'p4_chronic_conditions', 'consent']) ? 2 : 1 }},
+        step: {{ $errors->hasAny(['p1_gastric_history', 'p2_smoking', 'p3_nsaid_usage', 'p5_ulcer_history', 'p6_corticosteroid_usage', 'p7_alcohol_usage', 'consent']) ? 2 : 1 }},
         name: '{{ old('name', '') }}',
         nim: '{{ old('nim', '') }}',
         email: '{{ old('email', '') }}',
         password: '',
         password_confirmation: '',
-        p1: '{{ old('p1_gastric_history', 'Tidak') }}',
-        p2: '{{ old('p2_smoking', 'Tidak') }}',
-        p3: '{{ old('p3_nsaid_usage', 'Tidak') }}',
+        p1: '{{ old('p1_gastric_history', '') }}',
+        p2: '{{ old('p2_smoking', '') }}',
+        p3: '{{ old('p3_nsaid_usage', '') }}',
+        p5: '{{ old('p5_ulcer_history', '') }}',
+        p6: '{{ old('p6_corticosteroid_usage', '') }}',
+        p7: '{{ old('p7_alcohol_usage', '') }}',
         goToStep2() {
             if (!this.name || !this.nim || !this.email || !this.password || !this.password_confirmation) {
                 window.dispatchEvent(new CustomEvent('toast', {
@@ -122,7 +125,7 @@
                 </div>
             </div>
 
-            <!-- ================= LANGKAH 2: PROFIL FAKTOR RISIKO (v2.1) ================= -->
+            <!-- ================= LANGKAH 2: PROFIL FAKTOR RISIKO ================= -->
             <div x-show="step === 2" x-cloak class="space-y-5">
                 <!-- P1: Riwayat Maag / GERD -->
                 <div class="space-y-2">
@@ -186,18 +189,64 @@
                     @enderror
                 </div>
 
-                <!-- P4: Kondisi Kronis Lain (Opsional) -->
-                <div class="space-y-1.5">
-                    <label for="p4_chronic_conditions" class="block text-xs font-semibold text-ink uppercase tracking-wider">
-                        P4. Kondisi Kesehatan Lainnya <span class="text-ink-mute font-normal lowercase">(opsional)</span>
+                <!-- P5: Riwayat Tukak / Perdarahan Lambung -->
+                <div class="space-y-2">
+                    <label class="block text-xs font-semibold text-ink uppercase tracking-wider">
+                        P5. Riwayat Tukak, Perdarahan Lambung, atau Endoskopi <span class="text-status-risk-fg">*</span>
                     </label>
-                    <textarea 
-                        name="p4_chronic_conditions" 
-                        id="p4_chronic_conditions" 
-                        rows="2"
-                        placeholder="Alergi obat, asma, insomnia, dll. (hanya untuk konteks dokter)"
-                        class="w-full px-4 py-2.5 rounded-control bg-surface border border-line text-sm text-ink placeholder:text-ink-mute focus:outline-none focus:ring-2 focus:ring-ink focus:border-transparent transition-all"
-                    >{{ old('p4_chronic_conditions') }}</textarea>
+                    <div class="grid grid-cols-3 gap-2">
+                        @foreach(['Ya', 'Tidak', 'Tidak tahu'] as $opt)
+                            <button type="button" @click="p5 = '{{ $opt }}'"
+                                :class="p5 === '{{ $opt }}' ? 'bg-ink text-white font-semibold shadow-card' : 'bg-surface text-ink border-line hover:bg-surface-soft font-medium'"
+                                class="h-11 rounded-control border text-xs transition-all flex items-center justify-center">
+                                {{ $opt }}
+                            </button>
+                        @endforeach
+                    </div>
+                    <input type="hidden" name="p5_ulcer_history" :value="p5">
+                    @error('p5_ulcer_history')
+                        <p class="text-xs text-status-risk-fg">{{ $message }}</p>
+                    @enderror
+                </div>
+
+                <!-- P6: Kortikosteroid -->
+                <div class="space-y-2">
+                    <label class="block text-xs font-semibold text-ink uppercase tracking-wider">
+                        P6. Pemakaian Kortikosteroid <span class="text-status-risk-fg">*</span>
+                    </label>
+                    <div class="grid grid-cols-3 gap-2">
+                        @foreach(['Tidak', 'Kadang', 'Rutin'] as $opt)
+                            <button type="button" @click="p6 = '{{ $opt }}'"
+                                :class="p6 === '{{ $opt }}' ? 'bg-ink text-white font-semibold shadow-card' : 'bg-surface text-ink border-line hover:bg-surface-soft font-medium'"
+                                class="h-11 rounded-control border text-xs transition-all flex items-center justify-center">
+                                {{ $opt }}
+                            </button>
+                        @endforeach
+                    </div>
+                    <input type="hidden" name="p6_corticosteroid_usage" :value="p6">
+                    @error('p6_corticosteroid_usage')
+                        <p class="text-xs text-status-risk-fg">{{ $message }}</p>
+                    @enderror
+                </div>
+
+                <!-- P7: Konsumsi Alkohol -->
+                <div class="space-y-2">
+                    <label class="block text-xs font-semibold text-ink uppercase tracking-wider">
+                        P7. Konsumsi Alkohol <span class="text-status-risk-fg">*</span>
+                    </label>
+                    <div class="grid grid-cols-3 gap-2">
+                        @foreach(['Tidak', 'Kadang', 'Rutin'] as $opt)
+                            <button type="button" @click="p7 = '{{ $opt }}'"
+                                :class="p7 === '{{ $opt }}' ? 'bg-ink text-white font-semibold shadow-card' : 'bg-surface text-ink border-line hover:bg-surface-soft font-medium'"
+                                class="h-11 rounded-control border text-xs transition-all flex items-center justify-center">
+                                {{ $opt }}
+                            </button>
+                        @endforeach
+                    </div>
+                    <input type="hidden" name="p7_alcohol_usage" :value="p7">
+                    @error('p7_alcohol_usage')
+                        <p class="text-xs text-status-risk-fg">{{ $message }}</p>
+                    @enderror
                 </div>
 
                 <!-- Consent Agreement (FR-PRF-02) -->

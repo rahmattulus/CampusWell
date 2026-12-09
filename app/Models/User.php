@@ -76,6 +76,11 @@ class User extends Authenticatable
         return $this->hasMany(ConsultTicket::class, 'student_id');
     }
 
+    public function alertStates(): HasMany
+    {
+        return $this->hasMany(AlertState::class);
+    }
+
     public function doctorTickets(): HasMany
     {
         return $this->hasMany(ConsultTicket::class, 'doctor_id');

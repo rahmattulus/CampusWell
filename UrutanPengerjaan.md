@@ -4,7 +4,7 @@ Dokumen hidup untuk melacak progres. Siapa pun yang melanjutkan pekerjaan cukup 
 
 - **Stack:** Laravel (PHP) + Blade + Tailwind CSS (Alpine.js; Livewire opsional untuk chat)
 - **Dokumen rujukan:** Konsep Proyek · **Spesifikasi CDS v2.2** (normatif untuk mesin CDS) · **SRS v0.2** · `DesainUI.md` (kode halaman M-xx, D-xx, A-xx merujuk ke sana)
-- **Mulai:** 16 November 2026 · **Demo: Rabu, 16 Desember 2026** · **Feature freeze: Senin, 14 Desember 2026** · **Terakhir diperbarui:** 9 Desember 2026 oleh Claude (penyusunan ulang dokumen)
+- **Mulai:** 16 November 2026 · **Demo: Rabu, 16 Desember 2026** · **Feature freeze: Senin, 14 Desember 2026** · **Terakhir diperbarui:** 9 Desember 2026 oleh Copilot (HAB-08)
 
 ---
 
@@ -34,8 +34,10 @@ Dokumen hidup untuk melacak progres. Siapa pun yang melanjutkan pekerjaan cukup 
 1. Buka bagian **2. Titik Mulai Saat Ini** dan baca catatan serah terima terakhir.
 2. Pilih tugas `[ ]` P0 pertama sesuai perananmu yang **semua dependensinya (`butuh:`) sudah `[x]`**. Setelah semua P0 perananmu selesai, baru P1.
 3. Ubah menjadi `[~]` + inisial + tanggal sebelum mulai (agar tidak bentrok).
-4. Setelah selesai: ubah ke `[x]`, perbarui tabel ringkasan (bagian 3), tambahkan satu entri di **Log Serah Terima** (bagian 9), lalu perbarui bagian 2.
+4. Setelah implementasi lokal selesai, tetap gunakan `[~]` sampai gerbang fase ditutup; setelah itu ubah tugas yang sudah di-merge ke `[x]`, perbarui tabel ringkasan (bagian 3), tambahkan satu entri di **Log Serah Terima** (bagian 9), lalu perbarui bagian 2.
 5. Bila dependensi belum siap, kerjakan dengan data tiruan sesuai kontrak (bagian 4) dan catat di log.
+
+**Gerbang fase:** review/merge perubahan dan jalankan migrasi aplikasi yang tertunda hanya saat seluruh tugas fase tersebut siap ditutup. Jangan merge atau menerapkan migrasi database di tengah fase.
 
 **Aturan pemotongan.** Malam hari ke-5 (Minggu, 13 Des): semua tugas P1 yang belum dimulai dipotong ke setelah demo. Setelah freeze (14 Des) hanya perbaikan bug, pengujian, dan persiapan demo.
 
@@ -54,14 +56,13 @@ Dokumen hidup untuk melacak progres. Siapa pun yang melanjutkan pekerjaan cukup 
 
 > **Perbarui bagian ini setiap selesai satu tugas.**
 
-- **Posisi terakhir:** Fase 0 (kecuali DocUI), 1, 2, 3, dan Fase 4 versi awal selesai (setup, UI dasar, autentikasi/RBAC, kerangka CDS, form dan modal habit tracker). Spesifikasi CDS **v2.2** final, SRS v0.2 dan dokumen ini disusun ulang pada 9 Des.
+- **Posisi terakhir:** Fase 0–3 diverifikasi; DOC-01 dan DOC-05 tersedia di luar repo. CDS-05–08, HAB-07–10, PRF-01, dan HLP-01 telah diimplementasikan secara lokal, menunggu penutupan Fase 4b untuk review/merge serta migrasi. PRF-01 menambahkan P1–P3 dan P5–P7 pada registrasi/edit profil; HLP-01 menyediakan panduan keselamatan dan disclaimer hasil. Pemeriksaan responsif 360–430 px masih tertunda.
 - **Penting sebelum menulis kode:** CDS-03 awal diimplementasikan dengan aturan F-01/F-02/M-01/M-02 dan 8 skenario prototipe. **Cek apakah kode saat ini memakai aturan itu atau skor v2.1.** Apa pun hasilnya, CDS-06 menggantikannya dengan aturan v2.2. Tugas yang sudah `[x]` tetapi terdampak ditandai `↻` dan diselesaikan lewat tugas Fase 4b.
-- **Mulai dari (Hari 1, Rabu 9 Des):** `CDS-05` (migrasi skema + konfigurasi 2.2.0), `HAB-07` (form harian v2.2), `TEL-01` (status dan jadwal dokter).
+- **Mulai dari:** habiskan pemeriksaan responsif HAB-07–10 sebelum penutupan fase. Review/merge serta migrasi dilakukan bersama saat fase ditutup.
 - **Bisa dikerjakan paralel sekarang:**
-  - `CDS` → `CDS-05`, lalu `CDS-06`
-  - `FE` → `HAB-07`, `HLP-01`
+  - `FE` → pemeriksaan responsif HAB-07–10
   - `CHAT` → `TEL-01`, lalu `TEL-02`
-- **Blocker aktif:** tidak ada blocker teknis. Keputusan terbuka yang perlu ditutup lebih dulu ada di bagian 10 (hosting demo, batas Hari 3).
+- **Blocker aktif:** nomor klinik kampus dan nomor darurat belum diisi di `safety_texts`; lengkapi sebelum TST-01. Keputusan hosting demo tercatat di bagian 10.
 
 ### Jadwal 9–15 Desember (demo 16 Desember)
 
@@ -84,7 +85,7 @@ Jadwal ini adalah target, bukan jaminan. Bila hari tertentu meleset, geser tugas
 
 | Fase | Nama | Peran utama | Hari target | Selesai | P0 | P1 | P2 |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| 0 | Dokumen & desain | ALL | 1–2 | 7 / 8 | — | DOC-09 | — |
+| 0 | Dokumen & desain | ALL | 1–2 | 8 / 8 | — | DOC-09 | — |
 | 1 | Setup proyek | ALL | selesai | 5 / 5 | — | — | — |
 | 2 | Fondasi UI | FE | selesai | 7 / 7 | — | — | — |
 | 3 | Autentikasi & RBAC | FE + CDS | selesai | 5 / 5 | — | — | — |
@@ -163,7 +164,7 @@ Profil yang dibaca: P1, P2, P3, P5, P6, P7.
 - [-] **DOC-06** Validasi aturan RBR oleh ahli — dibatalkan: tidak ada validasi lanjutan; koreksi tertulis ahli diadopsi di v2.2
 - [x] **DOC-07** Spesifikasi CDS v2.2 (9 Des)
 - [x] **DOC-08** SRS v0.2 dan penyusunan ulang dokumen ini (9 Des)
-- [ ] **DOC-09** `DesainUI.md` ke v2.2: form harian, cabang keluhan, layar keselamatan, toast/kartu/modal/banner, profil, kartu check-in — `FE` · **P1** · butuh: DOC-07
+- [x] **DOC-09** `DesainUI.md` ke v2.2: form harian, cabang keluhan, layar keselamatan, toast/kartu/modal/banner, profil, kartu check-in — `FE` · **P1** · butuh: DOC-07
 
 ## 6. Fase 1 — Setup Proyek
 
@@ -204,19 +205,19 @@ Profil yang dibaca: P1, P2, P3, P5, P6, P7.
 - [x] **HAB-06** Keadaan "log hari ini sudah diisi" dan mode ubah log — `FE` (tetap, disesuaikan di HAB-10)
 
 ### Fase 4b — Revisi v2.2: CDS, keselamatan, form (baru)
-- [ ] **CDS-05** Migrasi skema v2.2 (spesifikasi bagian 11), seeder konfigurasi `2.2.0`, migrasi nilai `asam_naik` → `heartburn` — `CDS` · **P0** · Hari 1 · butuh: SET-04
-- [ ] **CDS-06** `CdsEvaluatorService` v2.2: skor F dan M, bukti minimum (`F-CAP`, `M-CAP`), aturan M-K1/K2/K3, M-P, M-D, penanda infeksi akut, turunan A1–A5; **unit test skenario 1–30** (spesifikasi 12.1) — `CDS` · **P0** · Hari 2 · butuh: CDS-05
-- [ ] **CDS-07** `AlertPolicyService` + tabel `alert_states`: state machine, satu modal per hari, snooze, penekanan konsultasi; **unit test P1–P9** (spesifikasi 12.2) — `CDS` · **P0** · Hari 3 · butuh: CDS-06
-- [ ] **CDS-08** Lapisan keselamatan: klasifikasi URGENT/SEGERA, melewati cooldown, log audit, konteks dokter; teks dari konfigurasi `safety_texts` — `CDS` · **P0** · Hari 3 · butuh: CDS-05
-- [ ] **PRF-01** Profil wajib P1, P2, P3, **P5, P6, P7** di registrasi dan edit profil, consent — `FE` · **P0** · Hari 3 · butuh: CDS-05
-- [ ] **HAB-07** Form harian v2.2: D3 diperluas, D6 chip baru, D7, **D8 catatan hari ini**; target < 60 detik pada hari tanpa keluhan — `FE` · **P0** · Hari 1 · butuh: UI-04, UI-05
-- [ ] **HAB-08** Cabang keluhan: B1 (keparahan wajib, durasi episode, detail konteks, penanda infeksi) dan B2 (checklist tanda bahaya); logika episode (hari berikutnya hanya B1.1, B1.5, B2) — `FE` · **P0** · Hari 2 · butuh: HAB-07
-- [ ] **HAB-09** Tampilan hasil v2.2: toast (`NORMAL`), kartu ringkas (`PERHATIAN_MANDIRI`), modal (`PERLU_PERHATIAN`), banner tetap di Beranda, **layar keselamatan** — `FE` · **P0** · Hari 3 · butuh: UI-05, UI-06, kontrak bagian 4
-- [ ] **HAB-10** Sambungkan form v2.2 → evaluator → `AlertPolicyService` → tampilan; ganti HAB-05 — `FE` + `CDS` · **P0** · Hari 4 · butuh: HAB-07, HAB-08, HAB-09, CDS-06, CDS-07, CDS-08
-- [ ] **HLP-01** Halaman bantuan statis "Kapan harus segera ke IGD" + teks disclaimer di setiap hasil — `FE` · **P0** · Hari 1
+- [~] **CDS-05** Migrasi skema v2.2 (spesifikasi bagian 11), seeder konfigurasi `2.2.0`, migrasi nilai `asam_naik` → `heartburn` — `CDS` · **P0** · Copilot, 9 Des · implementasi lokal, menunggu review/merge · butuh: SET-04
+- [~] **CDS-06** `CdsEvaluatorService` v2.2: skor F dan M, bukti minimum (`F-CAP`, `M-CAP`), aturan M-K1/K2/K3, M-P, M-D, penanda infeksi akut, turunan A1–A5; **unit test skenario 1–30** (spesifikasi 12.1) — `CDS` · **P0** · Copilot, 9 Des · 31 kasus referensi lulus, menunggu review/merge · butuh: CDS-05
+- [~] **CDS-07** `AlertPolicyService` + tabel `alert_states`: state machine, satu modal per hari, snooze, penekanan konsultasi; **unit test P1–P9** (spesifikasi 12.2) — `CDS` · **P0** · Copilot, 9 Des · implementasi lokal, menunggu review/merge · butuh: CDS-06
+- [~] **CDS-08** Lapisan keselamatan: klasifikasi URGENT/SEGERA, bypass cooldown, layar satu kali per hari untuk tanda baru, log audit, konteks dokter dengan consent; teks dari konfigurasi `safety_texts` — `CDS` · **P0** · Copilot, 9 Des · implementasi lokal; nomor kontak nyata belum diisi · butuh: CDS-05
+- [x] **PRF-01** Profil wajib P1, P2, P3, **P5, P6, P7** di registrasi dan edit profil, consent — `FE` · **P0** · Hari 3 · Copilot, 9 Des · registrasi dan edit profil menyimpan seluruh faktor; consent tervalidasi; tes fitur lulus · butuh: CDS-05
+- [~] **HAB-07** Form harian v2.2: D3 diperluas, D6 chip baru, D7, **D8 catatan hari ini**; target < 60 detik pada hari tanpa keluhan — `FE` · **P0** · Copilot, 9 Des · pilihan tersambung ke konfigurasi dan divalidasi server; cek responsif 360–430 px masih tertunda · butuh: UI-04, UI-05
+- [~] **HAB-08** Cabang keluhan: B1 (keparahan wajib, durasi awal episode, detail konteks, penanda infeksi) dan B2 (checklist tanda bahaya); episode meminta detail penuh saat awal, kenaikan keparahan ≥ 2, atau 7 hari; hari lain hanya B1.1, B1.5, B2 — `FE` · **P0** · Copilot, 9 Des · implementasi lokal dan tes terarah lulus; cek responsif 360–430 px masih tertunda · butuh: HAB-07
+- [~] **HAB-09** Tampilan hasil v2.2: toast (`NORMAL`), kartu ringkas (`PERHATIAN_MANDIRI`), modal (`PERLU_PERHATIAN`), banner tetap di Beranda, **layar keselamatan** — `FE` · **P0** · toast/kartu/modal/banner dan layar keselamatan tersambung lokal; menunggu review dan pemeriksaan UI responsif · butuh: UI-05, UI-06, kontrak bagian 4
+- [~] **HAB-10** Sambungkan form v2.2 → evaluator → `AlertPolicyService` → tampilan; ganti HAB-05 — `FE` + `CDS` · **P0** · Copilot, 9 Des · alur lokal tersambung; uji integrasi kartu mandiri ditambahkan, menunggu pemeriksaan responsif dan gerbang fase · butuh: HAB-07, HAB-08, HAB-09, CDS-06, CDS-07, CDS-08
+- [x] **HLP-01** Halaman bantuan statis "Kapan harus segera ke IGD" + teks disclaimer di setiap hasil — `FE` · **P0** · Hari 1 · Copilot, 9 Des · halaman tertaut dari Beranda/form/hasil; panduan memuat arahan URGENT/SEGERA; tes fitur lulus
 - [ ] **WKL-01** Kartu check-in mingguan K1–K5 di Beranda (tidak memblokir, tidak modal) + aturan M-W1/W2/W3 + kartu arahan konseling (PHQ-2/GAD-2) — `CDS` + `FE` · **P1** · Hari 5 · butuh: HAB-10, rujukan konseling nyata
 - [ ] **WKL-02** Berat badan bulanan opsional + penurunan ≥ 5% memicu RF-05 — `CDS` + `FE` · **P2** · butuh: WKL-01
-- [ ] **PRF-02** Profil klinis lengkap C1–C9 (opsional, consent terpisah, tidak masuk skor) — `FE` + `CDS` · **P2** · butuh: PRF-01
+- [x] **PRF-02** Profil klinis lengkap C1–C9 (opsional, consent terpisah, tidak masuk skor) — `FE` + `CDS` · **P2** · implementasi lokal; data dienkripsi, C5 privat, validasi dan persetujuan terpisah; tes fitur lulus · butuh: PRF-01
 
 ### Fase 5 — Riwayat & Grafik (`FE`)
 - [ ] **HIS-01** Halaman Riwayat dengan tab Hari/Minggu/Bulan (M-06) — **P1** · Hari 5 · butuh: HAB-10
@@ -276,6 +277,14 @@ Tambahkan entri baru **di atas** entri lama. Satu entri per sesi kerja yang meng
 
 | Tanggal | Oleh | Selesai | Sedang jalan / belum tuntas | Lanjut dari |
 | :--- | :--- | :--- | :--- | :--- |
+| 9 Des 2026 | Copilot | Status migrasi lokal MySQL (`campuswell`) diverifikasi; tabel `weekly_checkins`, `body_weights`, dan `alert_states` tersedia | Semua migrasi sudah tercatat `Ran` sebelum perintah dijalankan; `php artisan migrate` melaporkan tidak ada migrasi pending. Merge menunggu uji lokal pengguna; WKL-01/02 tetap nonaktif sesuai keputusan | Pengguna menguji aplikasi lokal, lalu tentukan waktu merge |
+| 9 Des 2026 | Copilot | PRF-02 lokal: formulir C1–C9 opsional dengan consent penyimpanan terpisah, enkripsi, privasi C5, dan validasi; 19 tes fitur (90 assertion) dan Pint lulus | WKL-01/02 ditunda atas keputusan pengguna: rujukan konseling belum tersedia dan PHQ-2/GAD-2 Indonesia belum terverifikasi; fitur tetap nonaktif. Migrasi, merge, dan cek responsif ditunda sesuai keputusan fase | Lanjut WKL hanya setelah rujukan konseling resmi dan sumber instrumen tervalidasi tersedia |
+| 9 Des 2026 | Copilot | PRF-01 dan HLP-01 lokal: P1–P3/P5–P7 wajib saat registrasi dan edit profil; consent wajib; panduan IGD dan disclaimer ditautkan dari Beranda, form, serta hasil. 19 tes fitur terarah (87 assertion) dan Pint lulus | Pemeriksaan responsif HAB-07–10 tertunda; kontak klinik/darurat belum dikonfigurasi; migrasi dan merge menunggu penutupan Fase 4b | Pemeriksaan responsif dan gerbang penutupan Fase 4b |
+| 9 Des 2026 | Copilot | HAB-09/10 lokal: respons endpoint mengalir dari evaluator dan `AlertPolicyService` ke toast, kartu mandiri, modal risiko, banner, dan layar keselamatan; 13 tes fitur terarah dan 19 tes unit lulus | Pemeriksaan responsif HAB-07–10 tertunda; kontak klinik/darurat belum dikonfigurasi; migrasi dan merge menunggu penutupan Fase 4b. Seluruh `HabitTrackerTest` menyisakan 1 kegagalan assertion tanggal SQLite yang sudah ada sebelumnya | Lanjut PRF-01 dan HLP-01; pemeriksaan responsif sebelum penutupan fase |
+| 9 Des 2026 | Copilot | HAB-08 lokal: cabang form B1/B2 kondisional, validasi B1, episode keluhan dengan detail lanjutan, pengulangan detail saat severity naik ≥ 2 atau setelah 7 hari; 10 tes fitur terarah, 19 tes unit, Pint, dan build frontend lulus | HAB-08 menunggu review/merge fase; pemeriksaan responsif HAB-07/08 tertunda; migrasi belum dijalankan. Seluruh `HabitTrackerTest` menyisakan 1 kegagalan assertion tanggal SQLite yang sudah ada sebelumnya | Lanjut HAB-09/HAB-10; review/merge dan migrasi bersama saat Fase 4b ditutup |
+| 9 Des 2026 | Copilot | CDS-08 lokal: layar keselamatan URGENT/SEGERA, bypass cooldown, audit per evaluasi, banner persisten, konteks tiket dokter dengan consent; 18 tes unit + 6 tes fitur terfokus lulus | CDS-05–08 menunggu penutupan fase; nomor klinik/darurat belum dikonfigurasi; tidak ada migrasi yang dijalankan | Lanjut HAB-07/HAB-08/HAB-09; review/merge dan migrasi pada akhir Fase 4b |
+| 9 Des 2026 | Copilot | CDS-07: `AlertPolicyService`, state machine alert, satu modal per hari, snooze 3/7 hari, penekanan tiket konsultasi; UI toast/kartu/modal/banner tersambung; 40 tes (486 assertion) lulus, Pint lulus | CDS-05/06/07 dan HAB-09 menunggu review/merge; layar keselamatan CDS-08 belum dikerjakan; migrasi belum diterapkan ke database lokal | CDS-08, lalu selesaikan HAB-09 dan lanjut HAB-10 |
+| 9 Des 2026 | Copilot | Audit fase 0–3; CDS-05 (skema/config/seeder v2.2, enkripsi C4, `asam_naik` → `heartburn`) dan CDS-06 (evaluator v2.2, 31 kasus referensi); 23 tes (395 assertion) lulus, Pint lulus | CDS-05/06 menunggu review/merge; alert policy cooldown/state machine tetap untuk CDS-07; migrasi belum dijalankan pada database lokal | Setelah review/merge, lanjut `CDS-07`/`CDS-08`; paralel `HAB-07`, `HLP-01`, `TEL-01` |
 | 9 Des 2026 | Claude (dokumen) | DOC-07 (Spesifikasi CDS v2.2), DOC-08 (SRS v0.2 + dokumen ini disusun ulang); demo dijadwalkan 16 Des; DOC-06 dibatalkan; TEL-05 diputuskan (polling) | Tugas terdampak ditandai ↻; verifikasi aturan CDS yang ada di kode belum dilakukan | Hari 1: `CDS-05`, `HAB-07`, `TEL-01` |
 | 14 Nov 2026 | Antigravity AI | Fase 3: AUTH-01 s.d. AUTH-05 — 13 automated tests pass | Siap lanjut Fase 4 | Fase 4: `CDS-01` |
 | 14 Nov 2026 | Antigravity AI | Fase 2: UI-01 s.d. UI-07 + pembersihan tabel bawaan Laravel di DB | SET-01 (mandiri oleh user) | Fase 3: `AUTH-01` |
@@ -293,7 +302,7 @@ Tambahkan entri baru **di atas** entri lama. Satu entri per sesi kerja yang meng
 | Waktu sangat ketat: 24 tugas P0 dalam 7 hari kerja | Demo tanpa alur lengkap | `ALL` | Dikelola lewat prioritas P0/P1/P2 dan aturan pemotongan |
 | Aturan CDS di kode mungkin masih versi awal | Hasil evaluasi tidak sesuai v2.2 | `CDS` | Terbuka — dicek di Hari 1, diselesaikan CDS-06 |
 | Hosting demo (lokal, VPS, Railway, atau Render) | Menentukan DEM-01 | `ALL` | **Terbuka — putuskan paling lambat Hari 3 (11 Des)** |
-| Nomor klinik kampus dan nomor darurat untuk layar keselamatan | Layar keselamatan tanpa tujuan nyata | `ALL` | Terbuka — isi sebelum TST-01 |
+| Nomor klinik kampus dan nomor darurat untuk layar keselamatan | Tautan telepon belum dapat dipakai | `ALL` | Terbuka — konfigurasi `safety_texts` disiapkan, nomor nyata masih harus diisi sebelum TST-01 |
 | Rujukan konseling nyata untuk PHQ-2/GAD-2 | Fitur check-in tidak boleh dinyalakan tanpanya | `ALL` | Terbuka — WKL-01 menunggu |
 | Alert fatigue belum teruji dengan data nyata | Ambang mungkin perlu disetel | `CDS` | Terbuka — metrik di AD-01; ambang di konfigurasi |
 | Daftar jurnal pemicu makanan belum dipetakan | Kategori pemicu bisa berubah | `CDS` | Terbuka — ubah `trigger_foods` di konfigurasi |

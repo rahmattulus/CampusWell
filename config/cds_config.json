@@ -1,88 +1,201 @@
 {
-  "rules_version": "2.1.0",
-  "status": "draft_pending_expert_validation",
+  "rules_version": "2.2.0",
+  "status": "final",
+  "habit_inputs": {
+    "food_categories": [
+      "Pedas",
+      "Asam",
+      "Berlemak/Gorengan",
+      "Santan",
+      "Mi Instan",
+      "Bersoda",
+      "Cokelat",
+      "Alkohol",
+      "High-Caffeine",
+      "Manis",
+      "Netral"
+    ],
+    "complaints": [
+      "perih",
+      "heartburn",
+      "regurgitasi",
+      "cepat_kenyang",
+      "mual",
+      "kembung",
+      "lelah",
+      "konsentrasi",
+      "tidak_ada"
+    ],
+    "daily_flags": [
+      "sarapan_terlewat",
+      "puasa",
+      "porsi_besar",
+      "rebahan",
+      "merokok",
+      "nsaid"
+    ],
+    "gastric_complaints": [
+      "perih",
+      "heartburn",
+      "regurgitasi",
+      "cepat_kenyang",
+      "mual",
+      "kembung"
+    ],
+    "red_flag_options": [
+      "RF-01",
+      "RF-02",
+      "RF-03",
+      "RF-06",
+      "RF-07",
+      "RF-08"
+    ],
+    "duration_bands": [
+      "<1 minggu",
+      "1-2 minggu",
+      "2-4 minggu",
+      "1-3 bulan",
+      ">3 bulan"
+    ],
+    "complaint_locations": [
+      "Ulu hati",
+      "Dada",
+      "Perut kanan atas",
+      "Perut kanan bawah",
+      "Menembus ke punggung"
+    ],
+    "complaint_times": [
+      "Sebelum makan",
+      "Sesudah makan",
+      "Malam sampai terbangun",
+      "Saat berbaring"
+    ],
+    "vomiting_options": [
+      "tidak",
+      "1 kali",
+      "berulang"
+    ],
+    "appetite_options": [
+      "normal",
+      "turun"
+    ],
+    "stool_options": [
+      "normal",
+      "diare",
+      "sembelit"
+    ],
+    "night_throat_options": [
+      "ya",
+      "tidak"
+    ],
+    "infection_hints": [
+      "gejala_baru",
+      "kontak_sakit",
+      "tempat_baru"
+    ]
+  },
+  "levels": {
+    "fatigue": { "mandiri_min": 2, "perlu_min": 4 },
+    "gastric": { "mandiri_min": 3, "perlu_min": 5 }
+  },
   "fatigue": {
-    "sleep_hours_points": {
-      "severe": { "max": 4.5, "points": 3 },
-      "moderate": { "min": 4.5, "max": 6.0, "points": 2 },
-      "mild": { "min": 6.0, "max": 7.0, "points": 1 },
-      "normal": { "min": 7.0, "points": 0 }
-    },
-    "streak_points": {
-      "streak_3_plus": { "min_streak": 3, "points": 2 },
-      "streak_2": { "exact_streak": 2, "points": 1 }
-    },
-    "streak_non_consecutive": {
-      "window_days": 7,
-      "min_low_days": 3,
-      "low_sleep_threshold": 6.0,
-      "points": 1
-    },
-    "stress": {
-      "threshold": 4,
-      "points": 1
-    },
+    "sleep_points": [
+      { "lt": 4.5, "pts": 3 },
+      { "lt": 6, "pts": 2 },
+      { "lt": 7, "pts": 1 }
+    ],
+    "streak": { "ge3": 2, "eq2": 1 },
+    "streak_non_consecutive": { "window_days": 7, "min_low_days": 3, "points": 1 },
+    "stress": { "min": 4, "points": 1 },
     "subjective": {
       "fresh_max": 2,
       "complaint_chips": ["lelah", "konsentrasi"],
       "points_one": 1,
       "points_both": 2
     },
-    "thresholds": {
-      "normal_max": 1,
-      "self_care_min": 2,
-      "self_care_max": 3,
-      "risk_min": 4
+    "evidence": {
+      "subjective_min": 1,
+      "streak_persistent": 4,
+      "streak_extreme": 3,
+      "extreme_sleep_lt": 4.5
     }
   },
   "gastric": {
-    "meal_freq_points": {
-      "very_low": { "max": 1, "points": 3 },
-      "low": { "exact": 2, "points": 2 },
-      "normal": { "min": 3, "points": 0 }
-    },
-    "trigger_points": {
-      "triggers": ["Pedas", "Asam", "High-Caffeine"],
-      "points_per_trigger": 1,
-      "max_points": 2
-    },
-    "late_eating_points": {
-      "threshold_hours": 2,
-      "points": 2
-    },
-    "stress": {
-      "threshold": 3,
-      "points": 1
-    },
-    "complaint_points": {
-      "specific": ["perih", "asam_naik"],
-      "specific_points": 2,
-      "nonspecific": ["mual", "kembung"],
-      "nonspecific_points": 1
+    "meal_points": { "le1": 3, "eq2": 2, "ge3": 0, "breakfast_skipped_min": 1 },
+    "trigger_foods": ["Pedas", "Asam", "High-Caffeine", "Alkohol"],
+    "trigger_flags": ["porsi_besar", "rebahan", "merokok", "nsaid"],
+    "trigger_points": { "points": 1, "requires_specific_complaint": true },
+    "late_eating": { "lt_hours": 2, "points": 2 },
+    "stress": { "min": 3, "points": 1 },
+    "complaint": {
+      "specific_chips": ["perih", "heartburn", "regurgitasi", "cepat_kenyang"],
+      "nonspecific_chips": ["mual", "kembung"],
+      "severity_mild_max": 2,
+      "points_mild": 1,
+      "points_moderate": 2,
+      "points_nonspecific": 1
     },
     "profile_booster": {
-      "p1_yes": 1,
-      "p2_regular": 1,
-      "p3_regular": 1,
+      "conditions": ["p1_yes", "p2_regular", "p3_regular", "p5_yes", "p6_regular", "p7_regular"],
       "max": 2,
       "requires_base_min": 1
     },
-    "complaint_rules": {
-      "window_days": 5,
-      "k1_chips": ["perih", "asam_naik"],
-      "k2_min_days": 2,
-      "k2_score_min": 3,
-      "k3_min_days": 3,
-      "p_pattern_min_days": 3,
-      "p_pattern_score_min": 3,
-      "p_pattern_min_filled_days": 3
+    "evidence": {
+      "specific_complaint_today": true,
+      "hit_days_min": 3,
+      "hit_window_days": 5,
+      "min_filled_days": 3,
+      "hit_score_min": 5
     },
-    "thresholds": {
-      "normal_max": 2,
-      "self_care_min": 3,
-      "self_care_max": 4,
-      "risk_min": 5
+    "complaint_rules": { "window_days": 5, "k2_min_days": 2, "k2_score_min": 3, "k3_min_days": 3 },
+    "duration_rule": { "long_bands": ["1-3 bulan", ">3 bulan"] },
+    "weekly": { "w1_min_days": 2, "w1_interference": ["1-2", ">=3"], "w2_otc": "rutin" },
+    "acute_hint": { "required": ["gejala_baru"], "any_of": ["kontak_sakit", "tempat_baru"] }
+  },
+  "safety": {
+    "urgent": ["RF-01", "RF-02", "RF-06", "RF-07"],
+    "soon": ["RF-03", "RF-04", "RF-05", "RF-08"],
+    "weight_loss_pct": 5,
+    "weight_window_days": 180
+  },
+  "safety_texts": {
+    "URGENT": {
+      "title": "Segera cari bantuan medis",
+      "message": "Tanda bahaya terdeteksi. Segera ke IGD atau fasilitas kesehatan terdekat. Jangan menunggu balasan chat.",
+      "clinic_name": "",
+      "clinic_phone": "",
+      "emergency_phone": ""
+    },
+    "SEGERA": {
+      "title": "Perlu pemeriksaan langsung",
+      "message": "Tanda bahaya terdeteksi. Periksa langsung ke klinik kampus atau dokter hari ini atau besok. Konsultasi chat hanya pelengkap, bukan pengganti pemeriksaan langsung.",
+      "clinic_name": "",
+      "clinic_phone": "",
+      "emergency_phone": ""
+    },
+    "red_flag_labels": {
+      "RF-01": "BAB hitam seperti aspal atau berdarah",
+      "RF-02": "Muntah darah atau seperti ampas kopi",
+      "RF-03": "Sulit menelan atau nyeri saat menelan",
+      "RF-04": "Muntah berulang",
+      "RF-05": "Berat badan turun tanpa sebab lebih dari 5% dalam 6 bulan",
+      "RF-06": "Nyeri dada disertai sesak, keringat dingin, atau menjalar ke lengan atau rahang",
+      "RF-07": "Nyeri perut hebat dan mendadak",
+      "RF-08": "Demam, mata atau kulit kuning, atau diare berat"
     }
+  },
+  "weekly": {
+    "interval_days": 7,
+    "snooze_days": 3,
+    "counseling": { "phq2_min": 3, "gad2_min": 3 }
+  },
+  "alert_policy": {
+    "escalation_delta": 2,
+    "recovery_days": 3,
+    "snooze_days": [3, 7],
+    "consult_suppress_days_after_close": 7,
+    "max_modal_per_day": 1,
+    "mandiri_card_repeat_days": 7
   },
   "cbr": {
     "enabled": true,
@@ -100,9 +213,6 @@
       "gastric_complaint_ratio": 0.15,
       "avg_freshness": 0.15
     }
-  },
-  "cooldown": {
-    "dismissal_days": 3
   }
 }
 

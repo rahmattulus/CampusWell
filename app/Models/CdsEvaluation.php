@@ -24,6 +24,10 @@ class CdsEvaluation extends Model
         'rule_ids',
         'reasons',
         'cbr_result',
+        'safety',
+        'ui',
+        'acute_hint',
+        'weekly_level',
         'rules_version',
         'cooldown_suppressed',
     ];
@@ -38,6 +42,9 @@ class CdsEvaluation extends Model
             'rule_ids' => 'array',
             'reasons' => 'array',
             'cbr_result' => 'array',
+            'safety' => 'array',
+            'ui' => 'array',
+            'acute_hint' => 'boolean',
             'cooldown_suppressed' => 'boolean',
         ];
     }
@@ -57,4 +64,3 @@ class CdsEvaluation extends Model
         return $this->hasMany(ConsultTicket::class, 'evaluation_id');
     }
 }
-

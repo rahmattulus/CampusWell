@@ -2,15 +2,28 @@
     <x-slot:title>Beranda - CampusWell Mahasiswa</x-slot:title>
 
     <div x-data="studentHomeHandler()" class="space-y-4">
+        <div
+            x-show="toastMessage"
+            x-cloak
+            role="status"
+            class="fixed top-4 left-1/2 z-[60] -translate-x-1/2 rounded-full bg-ink px-5 py-3 text-xs font-semibold text-white shadow-float"
+            x-text="toastMessage"
+        ></div>
+        <p x-show="alertErrorMessage" x-cloak role="alert" class="text-xs font-medium text-status-risk-fg" x-text="alertErrorMessage"></p>
+
         <!-- Header Greeting & Quick Log FAB Trigger -->
         <div class="flex items-center justify-between pt-1">
             <div>
                 <h1 class="text-2xl font-bold text-ink tracking-tight">Kesehatanmu hari ini</h1>
                 <p class="text-xs text-ink-mute mt-0.5">{{ now()->translatedFormat('l, d F Y') }}</p>
+                <a href="{{ route('student.help') }}" class="mt-2 inline-flex min-h-11 items-center gap-1.5 text-xs font-semibold text-ink underline underline-offset-2">
+                    <i data-lucide="shield-alert" class="h-4 w-4"></i>
+                    Panduan keselamatan
+                </a>
             </div>
             
             <button 
-                type="button" 
+                type="button"
                 @click="openFormModal()"
                 class="w-12 h-12 rounded-full bg-ink text-white flex items-center justify-center shadow-float hover:scale-105 active:scale-95 transition-all shrink-0 cursor-pointer" 
                 title="{{ $todayLog ? 'Ubah Log Hari Ini' : 'Isi Log Hari Ini' }}"
@@ -24,16 +37,19 @@
             <div class="flex items-center justify-between">
                 @if($todayEvaluation)
                     @php
-                        $badgeLevel = match($todayEvaluation->final_level) {
-                            'PERLU_PERHATIAN' => 'risk',
-                            'PERHATIAN_MANDIRI' => 'self_care',
-                            default => 'normal',
-                        };
-                        $badgeLabel = match($todayEvaluation->final_level) {
-                            'PERLU_PERHATIAN' => 'Perlu Perhatian Klinis',
-                            'PERHATIAN_MANDIRI' => 'Perhatian Mandiri',
-                            default => 'Status Terjaga Baik',
-                        };
+                        $evaluationUi = $todayEvaluation->ui ?? [];
+                        $hasActiveAlert = !empty($todayEvaluation->safety['triggered'])
+                            || !empty($evaluationUi['safety_screen'])
+                            || !empty($evaluationUi['modal'])
+                            || !empty($evaluationUi['banner']);
+                        $badgeLevel = $hasActiveAlert ? 'risk' : (!empty($evaluationUi['card']) ? 'self_care' : 'normal');
+                        $badgeLabel = $hasActiveAlert
+                            ? 'Perlu Perhatian Klinis'
+                            : (!empty($evaluationUi['card'])
+                                ? 'Perhatian Mandiri'
+                                : (!empty($evaluationUi['toast'])
+                                    ? 'Status Terjaga Baik'
+                                    : 'Sedang Dalam Pemantauan'));
                     @endphp
                     <x-badge-status :level="$badgeLevel" :label="$badgeLabel" />
                 @else
@@ -68,17 +84,53 @@
             </div>
 
             <p class="text-xs text-ink-soft leading-relaxed pt-1 border-t border-line/40">
-                @if($todayEvaluation && $todayEvaluation->final_level === 'PERLU_PERHATIAN')
+                @if($todayEvaluation && !empty($todayEvaluation->safety['triggered']))
+                    Tanda keselamatan terdeteksi. Ikuti arahan pada peringatan keselamatan dan jangan menunggu balasan chat bila perlu bantuan segera.
+                @elseif($todayEvaluation && (!empty($evaluationUi['modal']) || !empty($evaluationUi['banner']) || !empty($evaluationUi['safety_screen'])))
                     Terdapat indikasi kelelahan atau gangguan lambung berulang. Konsultasi dokter klinik dianjurkan.
-                @elseif($todayEvaluation && $todayEvaluation->final_level === 'PERHATIAN_MANDIRI')
+                @elseif($todayEvaluation && !empty($evaluationUi['card']))
                     Kondisi fisikmu memerlukan pemulihan mandiri: atur jadwal tidur lebih awal dan hindari pemicu asam lambung.
-                @elseif($todayLog)
+                @elseif($todayEvaluation && $todayEvaluation->cooldown_suppressed)
+                    Evaluasi tersimpan. Pemberitahuan modal ditunda karena masa jeda atau konsultasi yang sedang berlangsung.
+                @elseif($todayEvaluation && !empty($evaluationUi['toast']))
                     Pola istirahat dan nutrisimu terjaga seimbang. Terus pertahankan pola hidup sehat ini!
+                @elseif($todayLog)
+                    Evaluasi hari ini tersimpan. Lanjutkan pencatatan untuk memantau perubahan kondisi.
                 @else
                     Luangkan waktu 45 detik untuk mengisi log kebiasaan agar sistem skrining dapat mendeteksi risiko sedini mungkin.
                 @endif
             </p>
         </x-card>
+
+        @if($safetyBanner['triggered'] ?? false)
+            <section role="alert" class="space-y-3 rounded-card border-2 border-status-risk-fg/30 bg-status-risk-bg p-4 shadow-card">
+                <div class="flex items-start gap-3">
+                    <i data-lucide="shield-alert" class="mt-0.5 h-5 w-5 shrink-0 text-status-risk-fg"></i>
+                    <div class="space-y-1">
+                        <p class="text-[11px] font-bold uppercase tracking-wider text-status-risk-fg">Peringatan keselamatan</p>
+                        <h2 class="text-sm font-bold text-ink">{{ $safetyBannerText['title'] }}</h2>
+                        <p class="text-xs leading-relaxed text-ink-soft">{{ $safetyBannerText['message'] }}</p>
+                    </div>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    @if($safetyBannerText['clinic_phone'] !== '')
+                        <a href="tel:{{ $safetyBannerText['clinic_phone'] }}" class="inline-flex min-h-10 items-center justify-center rounded-full bg-surface px-4 text-xs font-semibold text-ink">
+                            Telepon {{ $safetyBannerText['clinic_name'] !== '' ? $safetyBannerText['clinic_name'] : 'Klinik kampus' }}
+                        </a>
+                    @endif
+                    @if($safetyBannerText['emergency_phone'] !== '')
+                        <a href="tel:{{ $safetyBannerText['emergency_phone'] }}" class="inline-flex min-h-10 items-center justify-center rounded-full bg-status-risk-fg px-4 text-xs font-semibold text-white">
+                            Hubungi bantuan darurat
+                        </a>
+                    @endif
+                    @if($safetyBannerText['clinic_phone'] === '' && $safetyBannerText['emergency_phone'] === '')
+                        <p class="text-[11px] leading-relaxed text-status-risk-fg">
+                            Nomor layanan belum dikonfigurasi. Segera hubungi fasilitas kesehatan terdekat.
+                        </p>
+                    @endif
+                </div>
+            </section>
+        @endif
 
         <!-- 2. Grid 4 Mini Cards -->
         <div class="grid grid-cols-2 gap-2.5">
@@ -205,33 +257,31 @@
             </div>
         </x-card>
 
-        <!-- 4. Active Alert Banner (If Any Risk / Self Care Triggered & Not Dismissed) -->
-        @if($todayEvaluation && !empty($todayEvaluation->alerts) && !$todayEvaluation->cooldown_suppressed)
-            @foreach($todayEvaluation->alerts as $alert)
-                @if(!($alert['suppressed'] ?? false))
-                    <div x-data="{ dismissed: false }" x-show="!dismissed" x-transition class="space-y-2">
-                        <x-alert-cds 
-                            level="risk"
-                            :title="$alert['title'] ?? 'Peringatan Risiko Kesehatan'"
-                            :reasons="$alert['reasons'] ?? ['Terdeteksi pola kebiasaan yang membutuhkan perhatian.']"
-                            :ruleIds="$alert['rule_ids'] ?? []"
-                            actionLabel="Konsultasi ke Dokter"
-                            actionRoute="{{ route('student.consultation') }}?alert={{ $alert['type'] ?? 'GENERAL' }}"
-                        />
-                        <div class="flex justify-end px-1">
-                            <button 
-                                type="button" 
-                                @click="dismissAlert('{{ $alert['type'] }}', {{ $alert['score'] ?? 0 }}); dismissed = true"
-                                class="text-[11px] font-medium text-ink-mute hover:text-ink hover:underline cursor-pointer flex items-center gap-1"
-                            >
-                                <i data-lucide="bell-off" class="w-3 h-3"></i>
-                                <span>Tutup & Jangan Ingatkan (3 hari)</span>
-                            </button>
-                        </div>
-                    </div>
-                @endif
-            @endforeach
-        @endif
+        <!-- Active alert banners follow AlertPolicyService state. -->
+        @foreach($displayAlerts as $alert)
+            <div x-data="{ dismissed: false }" x-show="!dismissed" x-transition class="space-y-2">
+                <x-alert-cds
+                    level="risk"
+                    :title="$alert['title']"
+                    :description="implode(' ', $alert['reasons'])"
+                    :score="$alert['score']"
+                    :ruleIds="$alert['rule_ids']"
+                    actionLabel="Konsultasi ke Dokter"
+                    actionRoute="{{ route('student.consultation') }}?alert={{ $alert['type'] }}"
+                />
+                <div class="flex justify-end px-1">
+                    <button
+                        type="button"
+                        @click="dismissAlert('{{ $alert['type'] }}').then(success => { if (success) dismissed = true; })"
+                        :disabled="dismissingAlertTypes.length > 0"
+                        class="text-[11px] font-medium text-ink-mute hover:text-ink hover:underline cursor-pointer flex items-center gap-1"
+                    >
+                        <i data-lucide="bell-off" class="w-3 h-3"></i>
+                        <span>Tutup & Jangan Ingatkan</span>
+                    </button>
+                </div>
+            </div>
+        @endforeach
 
         <!-- 5. Kartu Konsultasi Klinik Kampus (Lavender) -->
         <x-card tone="lavender" class="space-y-3">
@@ -332,6 +382,11 @@
                             <span x-text="errorMessage"></span>
                         </div>
 
+                        <a href="{{ route('student.help') }}" target="_blank" rel="noopener" class="inline-flex min-h-11 items-center gap-2 text-xs font-semibold text-ink underline underline-offset-2">
+                            <i data-lucide="shield-alert" class="h-4 w-4"></i>
+                            Baca panduan tanda bahaya (tab baru)
+                        </a>
+
                         <!-- 1. D1: Durasi Tidur (Sage Block) -->
                         <div class="p-4 rounded-card-sm bg-sage/40 border border-sage/60 space-y-2">
                             <div class="flex items-center justify-between">
@@ -353,6 +408,7 @@
                                 x-model.number="formData.sleep_hours"
                                 class="w-full h-2 bg-white/80 rounded-lg appearance-none cursor-pointer accent-ink focus:outline-none"
                             >
+                            <p x-show="fieldError('sleep_hours')" x-text="fieldError('sleep_hours')" class="text-[11px] text-status-risk-fg"></p>
 
                             <div class="flex justify-between text-[11px] text-ink-mute">
                                 <span>Kurang (&lt;6j)</span>
@@ -382,22 +438,25 @@
                                         ></button>
                                     </template>
                                 </div>
+                                <p x-show="fieldError('meal_freq')" x-text="fieldError('meal_freq')" class="text-[11px] text-status-risk-fg"></p>
                             </div>
 
                             <!-- D3: Kategori Makanan Pemicu -->
                             <div class="space-y-1.5">
                                 <span class="text-xs font-semibold text-ink-soft block">Makanan / Minuman Hari Ini (D3)</span>
                                 <div class="flex flex-wrap gap-1.5">
-                                    <template x-for="cat in ['Pedas', 'Asam', 'Manis', 'High-Caffeine', 'Netral']" :key="cat">
+                                    <template x-for="cat in foodCategoryOptions" :key="cat">
                                         <button 
                                             type="button" 
                                             @click="toggleFoodCategory(cat)"
                                             :class="formData.food_categories.includes(cat) ? 'bg-ink text-white font-semibold' : 'bg-surface text-ink border border-line/60 font-medium hover:bg-surface-soft'"
                                             class="px-3 py-1.5 rounded-full text-xs transition-all cursor-pointer select-none"
-                                            x-text="cat === 'High-Caffeine' ? 'Kafein Tinggi (Kopi/Energi)' : cat"
+                                            x-text="foodCategoryLabel(cat)"
                                         ></button>
                                     </template>
                                 </div>
+                                <p class="text-[10px] text-ink-mute">Kategori yang bukan pemicu tetap dicatat sebagai konteks.</p>
+                                <p x-show="fieldError('food_categories')" x-text="fieldError('food_categories')" class="text-[11px] text-status-risk-fg"></p>
                             </div>
 
                             <!-- D4: Jarak Makan Terakhir ke Tidur -->
@@ -431,6 +490,25 @@
                                     >
                                     <span class="text-xs text-ink-soft">Tidak makan malam hari ini</span>
                                 </label>
+                                <p x-show="fieldError('late_eating_hours')" x-text="fieldError('late_eating_hours')" class="text-[11px] text-status-risk-fg"></p>
+                            </div>
+
+                            <!-- D8: Catatan Hari Ini -->
+                            <div class="space-y-1.5 border-t border-line/50 pt-3">
+                                <span class="text-xs font-semibold text-ink-soft block">Catatan Hari Ini (D8)</span>
+                                <div class="flex flex-wrap gap-1.5">
+                                    <template x-for="flag in dailyFlagOptions" :key="flag">
+                                        <button
+                                            type="button"
+                                            @click="toggleDailyFlag(flag)"
+                                            :class="formData.daily_flags.includes(flag) ? 'bg-ink text-white font-semibold' : 'bg-surface text-ink border border-line/60 font-medium hover:bg-surface-soft'"
+                                            class="px-2.5 py-1.5 rounded-full text-xs transition-all cursor-pointer select-none"
+                                            x-text="dailyFlagLabels[flag]"
+                                        ></button>
+                                    </template>
+                                </div>
+                                <p class="text-[10px] text-ink-mute">Boleh pilih beberapa; kosongkan jika tidak ada.</p>
+                                <p x-show="fieldError('daily_flags')" x-text="fieldError('daily_flags')" class="text-[11px] text-status-risk-fg"></p>
                             </div>
                         </div>
 
@@ -458,6 +536,7 @@
                                         ></button>
                                     </template>
                                 </div>
+                                <p x-show="fieldError('stress_level')" x-text="fieldError('stress_level')" class="text-[11px] text-status-risk-fg"></p>
                                 <p class="text-[11px] text-ink-soft italic" x-text="getStressDescription(formData.stress_level)"></p>
                             </div>
 
@@ -465,24 +544,164 @@
                             <div class="space-y-1.5 pt-1">
                                 <span class="text-xs font-semibold text-ink-soft block">Keluhan Fisik Hari Ini (D6)</span>
                                 <div class="flex flex-wrap gap-1.5">
-                                    <template x-for="item in [
-                                        { key: 'perih', label: 'Perih ulu hati' },
-                                        { key: 'asam_naik', label: 'Asam lambung naik' },
-                                        { key: 'mual', label: 'Mual' },
-                                        { key: 'kembung', label: 'Kembung' },
-                                        { key: 'lelah', label: 'Lelah berat' },
-                                        { key: 'konsentrasi', label: 'Sulit konsentrasi' },
-                                        { key: 'tidak_ada', label: 'Tidak ada keluhan' }
-                                    ]" :key="item.key">
+                                    <template x-for="item in complaintOptions" :key="item">
                                         <button 
                                             type="button" 
-                                            @click="toggleComplaint(item.key)"
-                                            :class="formData.complaints.includes(item.key) ? 'bg-ink text-white font-semibold' : 'bg-surface text-ink border border-line/60 font-medium hover:bg-surface-soft'"
+                                            @click="toggleComplaint(item)"
+                                            :class="formData.complaints.includes(item) ? 'bg-ink text-white font-semibold' : 'bg-surface text-ink border border-line/60 font-medium hover:bg-surface-soft'"
                                             class="px-2.5 py-1.5 rounded-full text-xs transition-all cursor-pointer select-none"
-                                            x-text="item.label"
+                                            x-text="complaintLabels[item]"
                                         ></button>
                                     </template>
                                 </div>
+                                <p x-show="fieldError('complaints')" x-text="fieldError('complaints')" class="text-[11px] text-status-risk-fg"></p>
+                            </div>
+
+                            <div
+                                x-show="hasGastricComplaint"
+                                x-cloak
+                                class="space-y-4 rounded-control border border-line/60 bg-surface p-3"
+                            >
+                                <div class="space-y-1">
+                                    <span class="text-xs font-bold text-ink">Detail Keluhan Lambung (B1)</span>
+                                    <p class="text-[11px] leading-relaxed text-ink-soft">
+                                        Isian ini membantu skrining dan memberi konteks keluhan kepada dokter.
+                                    </p>
+                                    <p
+                                        x-show="!requiresFullComplaintDetails"
+                                        class="text-[11px] leading-relaxed text-ink-mute"
+                                    >
+                                        Untuk episode yang sama, hari ini cukup perbarui keparahan, muntah, dan tanda bahaya.
+                                    </p>
+                                    <p x-show="fieldError('complaint_detail')" x-text="fieldError('complaint_detail')" class="text-[11px] text-status-risk-fg"></p>
+                                </div>
+
+                                <div class="space-y-1.5">
+                                    <div class="flex items-center justify-between">
+                                        <span class="text-xs font-semibold text-ink-soft">Keparahan keluhan (B1.1, wajib)</span>
+                                        <span class="text-xs font-bold text-ink" x-text="formData.severity ? 'Level ' + formData.severity : 'Pilih 1–5'"></span>
+                                    </div>
+                                    <div class="grid grid-cols-5 gap-1 rounded-control border border-line/60 bg-canvas p-1">
+                                        <template x-for="level in [1, 2, 3, 4, 5]" :key="level">
+                                            <button
+                                                type="button"
+                                                @click="formData.severity = level"
+                                                :aria-pressed="formData.severity === level"
+                                                :class="formData.severity === level ? 'bg-ink text-white font-bold' : 'text-ink hover:bg-surface-soft font-medium'"
+                                                class="h-9 rounded-lg text-xs transition-all"
+                                                x-text="level"
+                                            ></button>
+                                        </template>
+                                    </div>
+                                    <p x-show="fieldError('severity')" x-text="fieldError('severity')" class="text-[11px] text-status-risk-fg"></p>
+                                </div>
+
+                                <div x-show="requiresFullComplaintDetails" x-cloak class="space-y-3">
+                                    <label x-show="requiresDurationBand" class="block space-y-1.5">
+                                        <span class="text-xs font-semibold text-ink-soft">Lama keluhan (B1.2, wajib di awal episode)</span>
+                                        <select x-model="formData.duration_band" class="w-full rounded-control border border-line/60 bg-canvas px-3 py-2 text-xs text-ink">
+                                            <option value="">Pilih durasi</option>
+                                            <template x-for="duration in habitInputOptions.duration_bands" :key="duration">
+                                                <option :value="duration" x-text="duration"></option>
+                                            </template>
+                                        </select>
+                                        <span x-show="fieldError('duration_band')" x-text="fieldError('duration_band')" class="block text-[11px] text-status-risk-fg"></span>
+                                    </label>
+
+                                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                        <label class="block space-y-1.5">
+                                            <span class="text-xs font-semibold text-ink-soft">Lokasi keluhan (B1.3)</span>
+                                            <select x-model="formData.complaint_detail.lokasi" class="w-full rounded-control border border-line/60 bg-canvas px-3 py-2 text-xs text-ink">
+                                                <option value="">Pilih lokasi (opsional)</option>
+                                                <template x-for="location in habitInputOptions.complaint_locations" :key="location">
+                                                    <option :value="location" x-text="location"></option>
+                                                </template>
+                                            </select>
+                                            <span x-show="fieldError('complaint_detail.lokasi')" x-text="fieldError('complaint_detail.lokasi')" class="block text-[11px] text-status-risk-fg"></span>
+                                        </label>
+
+                                        <label class="block space-y-1.5">
+                                            <span class="text-xs font-semibold text-ink-soft">Waktu muncul (B1.4)</span>
+                                            <select x-model="formData.complaint_detail.waktu" class="w-full rounded-control border border-line/60 bg-canvas px-3 py-2 text-xs text-ink">
+                                                <option value="">Pilih waktu (opsional)</option>
+                                                <template x-for="time in habitInputOptions.complaint_times" :key="time">
+                                                    <option :value="time" x-text="time"></option>
+                                                </template>
+                                            </select>
+                                            <span x-show="fieldError('complaint_detail.waktu')" x-text="fieldError('complaint_detail.waktu')" class="block text-[11px] text-status-risk-fg"></span>
+                                        </label>
+
+                                        <label class="block space-y-1.5">
+                                            <span class="text-xs font-semibold text-ink-soft">Nafsu makan (B1.6)</span>
+                                            <select x-model="formData.complaint_detail.nafsu_makan" class="w-full rounded-control border border-line/60 bg-canvas px-3 py-2 text-xs text-ink">
+                                                <option value="">Pilih (opsional)</option>
+                                                <template x-for="appetite in habitInputOptions.appetite_options" :key="appetite">
+                                                    <option :value="appetite" x-text="appetite === 'normal' ? 'Normal' : 'Menurun'"></option>
+                                                </template>
+                                            </select>
+                                            <span x-show="fieldError('complaint_detail.nafsu_makan')" x-text="fieldError('complaint_detail.nafsu_makan')" class="block text-[11px] text-status-risk-fg"></span>
+                                        </label>
+
+                                        <label class="block space-y-1.5">
+                                            <span class="text-xs font-semibold text-ink-soft">Kondisi BAB (B1.7)</span>
+                                            <select x-model="formData.complaint_detail.bab" class="w-full rounded-control border border-line/60 bg-canvas px-3 py-2 text-xs text-ink">
+                                                <option value="">Pilih (opsional)</option>
+                                                <template x-for="stool in habitInputOptions.stool_options" :key="stool">
+                                                    <option :value="stool" x-text="stool === 'normal' ? 'Normal' : (stool === 'diare' ? 'Diare' : 'Sembelit')"></option>
+                                                </template>
+                                            </select>
+                                            <span x-show="fieldError('complaint_detail.bab')" x-text="fieldError('complaint_detail.bab')" class="block text-[11px] text-status-risk-fg"></span>
+                                        </label>
+
+                                        <label class="block space-y-1.5 sm:col-span-2">
+                                            <span class="text-xs font-semibold text-ink-soft">Batuk malam, suara serak, atau rasa mengganjal di tenggorokan (B1.8)</span>
+                                            <select x-model="formData.complaint_detail.batuk_malam" class="w-full rounded-control border border-line/60 bg-canvas px-3 py-2 text-xs text-ink">
+                                                <option value="">Pilih (opsional)</option>
+                                                <template x-for="answer in habitInputOptions.night_throat_options" :key="answer">
+                                                    <option :value="answer" x-text="answer === 'ya' ? 'Ya' : 'Tidak'"></option>
+                                                </template>
+                                            </select>
+                                            <span x-show="fieldError('complaint_detail.batuk_malam')" x-text="fieldError('complaint_detail.batuk_malam')" class="block text-[11px] text-status-risk-fg"></span>
+                                        </label>
+                                    </div>
+
+                                    <fieldset class="space-y-2">
+                                        <legend class="text-xs font-semibold text-ink-soft">Penanda infeksi akut (B1.9)</legend>
+                                        <div class="space-y-2">
+                                            <template x-for="hint in habitInputOptions.infection_hints" :key="hint">
+                                                <label class="flex cursor-pointer items-start gap-2 text-xs text-ink">
+                                                    <input type="checkbox" :value="hint" x-model="formData.infection_hints" class="mt-0.5 rounded border-line text-ink focus:ring-ink">
+                                                    <span x-text="infectionHintLabels[hint]"></span>
+                                                </label>
+                                            </template>
+                                        </div>
+                                        <p x-show="fieldError('infection_hints')" x-text="fieldError('infection_hints')" class="text-[11px] text-status-risk-fg"></p>
+                                    </fieldset>
+                                </div>
+
+                                <label class="block space-y-1.5">
+                                    <span class="text-xs font-semibold text-ink-soft">Muntah hari ini (B1.5, wajib)</span>
+                                    <select x-model="formData.complaint_detail.muntah" class="w-full rounded-control border border-line/60 bg-canvas px-3 py-2 text-xs text-ink">
+                                        <option value="">Pilih frekuensi</option>
+                                        <template x-for="vomiting in habitInputOptions.vomiting_options" :key="vomiting">
+                                            <option :value="vomiting" x-text="vomiting === 'tidak' ? 'Tidak' : vomiting"></option>
+                                        </template>
+                                    </select>
+                                    <span x-show="fieldError('complaint_detail.muntah')" x-text="fieldError('complaint_detail.muntah')" class="block text-[11px] text-status-risk-fg"></span>
+                                </label>
+
+                                <fieldset class="space-y-2 border-t border-line/50 pt-3">
+                                    <legend class="text-xs font-semibold text-ink-soft">Tanda bahaya (B2) — pilih jika dialami</legend>
+                                    <div class="space-y-2">
+                                        <template x-for="flag in habitInputOptions.red_flag_options" :key="flag">
+                                            <label class="flex cursor-pointer items-start gap-2 text-xs leading-relaxed text-ink">
+                                                <input type="checkbox" :value="flag" x-model="formData.red_flags" class="mt-0.5 rounded border-line text-ink focus:ring-ink">
+                                                <span x-text="safetyTexts.red_flag_labels[flag]"></span>
+                                            </label>
+                                        </template>
+                                    </div>
+                                    <p x-show="fieldError('red_flags')" x-text="fieldError('red_flags')" class="text-[11px] text-status-risk-fg"></p>
+                                </fieldset>
                             </div>
 
                             <!-- D7: Kesegaran Saat Bangun -->
@@ -502,6 +721,7 @@
                                         ></button>
                                     </template>
                                 </div>
+                                <p x-show="fieldError('freshness')" x-text="fieldError('freshness')" class="text-[11px] text-status-risk-fg"></p>
                             </div>
                         </div>
 
@@ -535,7 +755,7 @@
         </div>
 
         <!-- ========================================================================= -->
-        <!-- MODAL M-05: HASIL EVALUASI CDS (3 Varian: Normal, Perhatian Mandiri, Risiko) -->
+        <!-- HASIL EVALUASI CDS: kartu mandiri atau modal alert risiko -->
         <!-- ========================================================================= -->
         <div 
             x-show="resultModalOpen" 
@@ -554,7 +774,7 @@
                 x-transition:leave-start="opacity-100"
                 x-transition:leave-end="opacity-0"
                 class="fixed inset-0 bg-ink/40 backdrop-blur-xs"
-                @click="if (evaluationResult?.final_level !== 'PERLU_PERHATIAN') closeResultModal()"
+                @click="if (!evaluationResult?.ui?.modal?.length) closeResultModal()"
             ></div>
 
             <div class="min-h-full flex items-end md:items-center justify-center md:p-4 text-center">
@@ -569,45 +789,14 @@
                     class="w-full md:max-w-[440px] bg-canvas text-left rounded-t-[28px] md:rounded-[28px] shadow-float overflow-hidden flex flex-col max-h-[92vh] border border-line/60 relative p-5 space-y-4"
                 >
                     <!-- Drag Handle Mobile (Only if dismissible) -->
-                    <template x-if="evaluationResult?.final_level !== 'PERLU_PERHATIAN'">
+                    <template x-if="!evaluationResult?.ui?.modal?.length">
                         <div class="md:hidden flex justify-center -mt-2 pb-1">
                             <div class="w-12 h-1.5 bg-line rounded-full"></div>
                         </div>
                     </template>
 
-                    <!-- VARIAN 1: NORMAL -->
-                    <template x-if="evaluationResult?.final_level === 'NORMAL'">
-                        <div class="space-y-4 text-center py-2">
-                            <div class="w-16 h-16 rounded-full bg-status-normal-bg text-status-normal-fg flex items-center justify-center mx-auto shadow-xs">
-                                <i data-lucide="check" class="w-8 h-8"></i>
-                            </div>
-                            <div>
-                                <h3 class="text-lg font-bold text-ink">Kebiasaanmu Hari Ini Baik!</h3>
-                                <p class="text-xs text-ink-soft leading-relaxed mt-1">
-                                    Durasi istirahat, ritme makan, dan tingkat stresmu berada dalam rentang aman. Pertahankan kebiasaan ini demi konsentrasi belajar yang prima.
-                                </p>
-                            </div>
-
-                            <div class="pt-2 space-y-2">
-                                <button 
-                                    type="button" 
-                                    @click="closeResultModal()"
-                                    class="w-full h-11 rounded-full bg-ink text-white font-semibold text-xs flex items-center justify-center shadow-card cursor-pointer hover:bg-ink/90"
-                                >
-                                    Selesai
-                                </button>
-                                <a 
-                                    href="{{ route('student.history') }}" 
-                                    class="w-full h-10 rounded-full bg-surface border border-line text-ink font-semibold text-xs flex items-center justify-center hover:bg-surface-soft"
-                                >
-                                    Lihat Tren Riwayat
-                                </a>
-                            </div>
-                        </div>
-                    </template>
-
-                    <!-- VARIAN 2: PERHATIAN MANDIRI -->
-                    <template x-if="evaluationResult?.final_level === 'PERHATIAN_MANDIRI'">
+                    <!-- Kartu hasil mandiri -->
+                    <template x-if="evaluationResult?.ui?.card">
                         <div class="space-y-4 py-1">
                             <div class="flex items-center gap-3">
                                 <div class="w-12 h-12 rounded-full bg-status-self-bg text-status-self-fg flex items-center justify-center shrink-0">
@@ -646,8 +835,8 @@
                         </div>
                     </template>
 
-                    <!-- VARIAN 3: PERLU PERHATIAN (RISK) -->
-                    <template x-if="evaluationResult?.final_level === 'PERLU_PERHATIAN'">
+                    <!-- Modal alert risiko yang dipilih AlertPolicyService -->
+                    <template x-if="evaluationResult?.ui?.modal?.length">
                         <div class="space-y-4 py-1">
                             <div class="flex items-center gap-3">
                                 <div class="w-12 h-12 rounded-full bg-status-risk-bg text-status-risk-fg flex items-center justify-center shrink-0">
@@ -681,6 +870,7 @@
                             </p>
 
                             <div class="pt-2 space-y-2">
+                                <p x-show="alertErrorMessage" role="alert" class="text-xs font-medium text-status-risk-fg" x-text="alertErrorMessage"></p>
                                 <a 
                                     :href="'{{ route('student.consultation') }}?alert=' + (evaluationResult?.alerts?.[0]?.type || 'GENERAL')"
                                     class="w-full h-11 rounded-full bg-status-risk-fg text-white font-bold text-xs flex items-center justify-center gap-2 shadow-card cursor-pointer hover:bg-status-risk-fg/90"
@@ -690,10 +880,11 @@
                                 </a>
                                 <button 
                                     type="button" 
-                                    @click="closeResultModal()"
+                                    @click="dismissModalAlerts()"
+                                    :disabled="dismissingAlertTypes.length > 0"
                                     class="w-full h-10 rounded-full bg-surface border border-line text-ink font-semibold text-xs flex items-center justify-center hover:bg-surface-soft cursor-pointer"
                                 >
-                                    Nanti Saja (Lihat Beranda)
+                                    Tutup & Ingatkan Lagi Nanti
                                 </button>
                             </div>
                         </div>
@@ -704,8 +895,97 @@
                         <p class="text-[10px] text-ink-mute leading-relaxed">
                             <span class="font-semibold text-ink-soft">Disclaimer Klinis:</span> Hasil ini merupakan skrining awal dan bukan diagnosis medis. Keputusan diagnosis dan terapi ditentukan oleh dokter.
                         </p>
+                        <a href="{{ route('student.help') }}" class="mt-2 inline-flex min-h-11 items-center justify-center gap-1.5 text-[11px] font-semibold text-ink underline underline-offset-2">
+                            <i data-lucide="shield-alert" class="h-3.5 w-3.5"></i>
+                            Kapan harus segera ke IGD?
+                        </a>
                     </div>
                 </div>
+            </div>
+        </div>
+
+        <div
+            x-show="safetyScreenOpen"
+            x-cloak
+            class="fixed inset-0 z-[70] overflow-y-auto bg-canvas"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="safety-screen-title"
+        >
+            <div class="mx-auto flex min-h-full w-full max-w-2xl flex-col justify-center gap-5 px-5 py-8 sm:px-8">
+                <div class="flex items-start gap-4 rounded-card border-2 border-status-risk-fg/30 bg-status-risk-bg p-5 shadow-float">
+                    <i data-lucide="shield-alert" class="mt-1 h-7 w-7 shrink-0 text-status-risk-fg"></i>
+                    <div class="space-y-2">
+                        <p class="text-xs font-bold uppercase tracking-wider text-status-risk-fg">
+                            Tindakan keselamatan <span x-text="evaluationResult?.safety?.urgency"></span>
+                        </p>
+                        <h1 id="safety-screen-title" class="text-xl font-extrabold text-ink" x-text="safetyContent.title"></h1>
+                        <p class="text-sm leading-relaxed text-ink-soft" x-text="safetyContent.message"></p>
+                    </div>
+                </div>
+
+                <section class="space-y-3 rounded-card border border-line bg-surface p-5">
+                    <h2 class="text-sm font-bold text-ink">Tanda yang kamu laporkan</h2>
+                    <ul class="space-y-2 text-sm text-ink-soft">
+                        <template x-for="redFlag in (evaluationResult?.safety?.red_flags || [])" :key="redFlag">
+                            <li class="flex items-start gap-2">
+                                <span class="mt-1 text-status-risk-fg" aria-hidden="true">•</span>
+                                <span x-text="safetyTexts.red_flag_labels[redFlag]"></span>
+                            </li>
+                        </template>
+                    </ul>
+                </section>
+
+                <section class="space-y-3 rounded-card border border-line bg-surface p-5">
+                    <h2 class="text-sm font-bold text-ink">Kontak layanan</h2>
+                    <div class="flex flex-col gap-2 sm:flex-row">
+                        <template x-if="safetyContent.emergency_phone">
+                            <a
+                                :href="'tel:' + sanitizePhone(safetyContent.emergency_phone)"
+                                class="flex min-h-11 items-center justify-center rounded-full bg-status-risk-fg px-5 text-xs font-bold text-white"
+                                x-text="'Hubungi bantuan darurat: ' + safetyContent.emergency_phone"
+                            ></a>
+                        </template>
+                        <template x-if="safetyContent.clinic_phone">
+                            <a
+                                :href="'tel:' + sanitizePhone(safetyContent.clinic_phone)"
+                                class="flex min-h-11 items-center justify-center rounded-full border border-line bg-surface-soft px-5 text-xs font-semibold text-ink"
+                                x-text="'Telepon ' + (safetyContent.clinic_name || 'Klinik kampus') + ': ' + safetyContent.clinic_phone"
+                            ></a>
+                        </template>
+                    </div>
+                    <p
+                        x-show="!safetyContent.emergency_phone || !safetyContent.clinic_phone"
+                        class="text-xs leading-relaxed text-status-risk-fg"
+                    >
+                        Nomor layanan belum dikonfigurasi. Segera hubungi fasilitas kesehatan terdekat.
+                    </p>
+                </section>
+
+                <div class="space-y-2">
+                    <a
+                        x-show="evaluationResult?.safety?.urgency === 'SEGERA'"
+                        href="{{ route('student.consultation') }}?alert=safety"
+                        class="flex min-h-11 items-center justify-center rounded-full bg-ink px-5 text-xs font-bold text-white"
+                    >
+                        Konsultasi chat sebagai pelengkap
+                    </a>
+                    <button
+                        type="button"
+                        @click="closeSafetyScreen()"
+                        class="flex min-h-11 w-full items-center justify-center rounded-full border border-line bg-surface px-5 text-xs font-semibold text-ink"
+                    >
+                        Saya memahami arahan keselamatan
+                    </button>
+                </div>
+
+                <p class="text-center text-[11px] leading-relaxed text-ink-mute">
+                    Skrining ini bukan diagnosis dan tidak menggantikan pemeriksaan atau layanan gawat darurat.
+                </p>
+                <a href="{{ route('student.help') }}" class="mx-auto inline-flex min-h-11 items-center gap-2 text-xs font-semibold text-ink underline underline-offset-2">
+                    <i data-lucide="book-open" class="h-4 w-4"></i>
+                    Buka panduan keselamatan
+                </a>
             </div>
         </div>
 
@@ -717,18 +997,59 @@
             return {
                 formModalOpen: false,
                 resultModalOpen: false,
+                safetyScreenOpen: false,
                 isSubmitting: false,
                 errorMessage: '',
+                alertErrorMessage: '',
+                dismissingAlertTypes: [],
+                toastMessage: '',
+                toastTimer: null,
+                foodCategoryOptions: {{ \Illuminate\Support\Js::from($habitInputOptions['food_categories']) }},
+                complaintOptions: {{ \Illuminate\Support\Js::from($habitInputOptions['complaints']) }},
+                dailyFlagOptions: {{ \Illuminate\Support\Js::from($habitInputOptions['daily_flags']) }},
+                habitInputOptions: {{ \Illuminate\Support\Js::from($habitInputOptions) }},
+                complaintEpisode: {{ \Illuminate\Support\Js::from($complaintEpisode) }},
+                infectionHintLabels: {
+                    gejala_baru: 'Gejala baru (kurang dari 1 minggu)',
+                    kontak_sakit: 'Kontak dengan orang yang mengalami keluhan serupa',
+                    tempat_baru: 'Makan di tempat baru'
+                },
+                complaintLabels: {
+                    perih: 'Perih/nyeri ulu hati',
+                    heartburn: 'Dada terasa terbakar',
+                    regurgitasi: 'Asam/pahit naik ke mulut',
+                    cepat_kenyang: 'Cepat kenyang/begah',
+                    mual: 'Mual',
+                    kembung: 'Kembung',
+                    lelah: 'Lelah berat',
+                    konsentrasi: 'Sulit konsentrasi/mengantuk',
+                    tidak_ada: 'Tidak ada keluhan'
+                },
+                dailyFlagLabels: {
+                    sarapan_terlewat: 'Sarapan terlewat',
+                    puasa: 'Puasa',
+                    porsi_besar: 'Porsi besar',
+                    rebahan: 'Rebahan ≤ 3 jam setelah makan',
+                    merokok: 'Merokok/vape',
+                    nsaid: 'Minum obat nyeri (NSAID)'
+                },
                 formData: {
                     sleep_hours: {{ $todayLog ? $todayLog->sleep_hours : 7.0 }},
                     meal_freq: {{ $todayLog ? $todayLog->meal_freq : 3 }},
-                    food_categories: {!! json_encode($todayLog ? $todayLog->food_categories : ['Netral']) !!},
+                    food_categories: {{ \Illuminate\Support\Js::from($todayLog?->food_categories ?? ['Netral']) }},
                     late_eating_hours: {{ $todayLog && $todayLog->late_eating_hours !== null ? $todayLog->late_eating_hours : 3 }},
                     no_late_eating: {{ $todayLog && $todayLog->late_eating_hours === null ? 'true' : 'false' }},
                     stress_level: {{ $todayLog ? $todayLog->stress_level : 2 }},
-                    complaints: {!! json_encode($todayLog ? $todayLog->complaints : ['tidak_ada']) !!},
+                    complaints: {{ \Illuminate\Support\Js::from($todayLog?->complaints ?? ['tidak_ada']) }},
                     freshness: {{ $todayLog ? $todayLog->freshness : 4 }},
+                    daily_flags: {{ \Illuminate\Support\Js::from($todayLog?->daily_flags ?? []) }},
+                    severity: {{ \Illuminate\Support\Js::from($todayLog?->severity) }},
+                    duration_band: {{ \Illuminate\Support\Js::from($habitDurationBand) }},
+                    complaint_detail: {{ \Illuminate\Support\Js::from($habitComplaintDetails) }},
+                    infection_hints: {{ \Illuminate\Support\Js::from($habitInfectionHints) }},
+                    red_flags: {{ \Illuminate\Support\Js::from($habitRedFlags) }},
                 },
+                fieldErrors: {},
                 evaluationResult: {!! json_encode($todayEvaluation ? [
                     'final_level' => $todayEvaluation->final_level,
                     'fatigue_score' => $todayEvaluation->fatigue_score,
@@ -738,11 +1059,47 @@
                     'alerts' => $todayEvaluation->alerts ?? [],
                     'reasons' => $todayEvaluation->reasons ?? [],
                     'rules_triggered' => $todayEvaluation->rule_ids ?? [],
+                    'safety' => $todayEvaluation->safety ?? [],
+                    'ui' => $todayEvaluation->ui ?? [],
                     'cooldown_suppressed' => $todayEvaluation->cooldown_suppressed,
                 ] : null) !!},
+                safetyTexts: {{ \Illuminate\Support\Js::from($safetyTexts) }},
+
+                get safetyContent() {
+                    return this.safetyTexts[this.evaluationResult?.safety?.urgency] || {};
+                },
+
+                get hasGastricComplaint() {
+                    return this.formData.complaints.some(complaint =>
+                        this.habitInputOptions.gastric_complaints.includes(complaint)
+                    );
+                },
+
+                get requiresFullComplaintDetails() {
+                    if (!this.hasGastricComplaint) {
+                        return false;
+                    }
+
+                    const severity = Number(this.formData.severity);
+                    const previousSeverity = this.complaintEpisode.previous_severity;
+                    const severityIncreased = previousSeverity !== null
+                        && Number.isInteger(severity)
+                        && severity >= previousSeverity + 2;
+
+                    return this.complaintEpisode.requires_full_details || severityIncreased;
+                },
+
+                get requiresDurationBand() {
+                    return this.complaintEpisode.requires_duration_band;
+                },
+
+                sanitizePhone(phone) {
+                    return String(phone).replace(/[^\d+]/g, '');
+                },
 
                 openFormModal() {
                     this.errorMessage = '';
+                    this.fieldErrors = {};
                     this.formModalOpen = true;
                     document.body.classList.add('overflow-hidden');
                     this.$nextTick(() => { window.initIcons && window.initIcons(); });
@@ -758,6 +1115,18 @@
                     document.body.classList.remove('overflow-hidden');
                     // Muat ulang beranda agar status terbaru tampil
                     window.location.reload();
+                },
+
+                closeSafetyScreen() {
+                    this.safetyScreenOpen = false;
+                    document.body.classList.remove('overflow-hidden');
+                    window.location.reload();
+                },
+
+                showToast(message) {
+                    this.toastMessage = message;
+                    window.clearTimeout(this.toastTimer);
+                    this.toastTimer = window.setTimeout(() => window.location.reload(), 3000);
                 },
 
                 toggleFoodCategory(cat) {
@@ -776,6 +1145,10 @@
                     }
                 },
 
+                foodCategoryLabel(category) {
+                    return category === 'High-Caffeine' ? 'Kafein tinggi (kopi/energi)' : category;
+                },
+
                 toggleComplaint(comp) {
                     if (comp === 'tidak_ada') {
                         this.formData.complaints = ['tidak_ada'];
@@ -790,6 +1163,18 @@
                     } else {
                         this.formData.complaints.push(comp);
                     }
+                },
+
+                toggleDailyFlag(flag) {
+                    if (this.formData.daily_flags.includes(flag)) {
+                        this.formData.daily_flags = this.formData.daily_flags.filter(item => item !== flag);
+                    } else {
+                        this.formData.daily_flags.push(flag);
+                    }
+                },
+
+                fieldError(field) {
+                    return this.fieldErrors[field] ? this.fieldErrors[field][0] : '';
                 },
 
                 getStressDescription(lvl) {
@@ -817,6 +1202,7 @@
                 async submitHabitLog() {
                     this.isSubmitting = true;
                     this.errorMessage = '';
+                    this.fieldErrors = {};
 
                     const payload = {
                         sleep_hours: parseFloat(this.formData.sleep_hours),
@@ -826,7 +1212,29 @@
                         stress_level: parseInt(this.formData.stress_level),
                         complaints: this.formData.complaints,
                         freshness: parseInt(this.formData.freshness),
+                        daily_flags: this.formData.daily_flags,
                     };
+
+                    if (this.hasGastricComplaint) {
+                        payload.severity = this.formData.severity === null || this.formData.severity === ''
+                            ? null
+                            : Number(this.formData.severity);
+                        payload.complaint_detail = {
+                            muntah: this.formData.complaint_detail.muntah,
+                        };
+                        payload.red_flags = this.formData.red_flags;
+
+                        if (this.requiresDurationBand) {
+                            payload.duration_band = this.formData.duration_band;
+                        }
+
+                        if (this.requiresFullComplaintDetails) {
+                            payload.complaint_detail = {
+                                ...this.formData.complaint_detail,
+                            };
+                            payload.infection_hints = this.formData.infection_hints;
+                        }
+                    }
 
                     try {
                         const response = await fetch('{{ route('student.habit-logs.store') }}', {
@@ -842,6 +1250,18 @@
                         const data = await response.json();
 
                         if (!response.ok) {
+                            this.fieldErrors = Object.entries(data.errors || {}).reduce((errors, [field, messages]) => {
+                                const fieldName = field.startsWith('complaint_detail.')
+                                    ? field
+                                    : field.split('.')[0];
+                                errors[fieldName] = [...(errors[fieldName] || []), ...messages];
+                                return errors;
+                            }, {});
+
+                            if (Object.keys(this.fieldErrors).length > 0) {
+                                throw new Error('Periksa isian yang ditandai.');
+                            }
+
                             throw new Error(data.message || 'Gagal menyimpan data habit harian.');
                         }
 
@@ -849,9 +1269,20 @@
                         this.evaluationResult = data.evaluation;
                         this.formModalOpen = false;
 
-                        // Buka modal M-05 (Hasil Evaluasi CDS)
-                        this.resultModalOpen = true;
-                        this.$nextTick(() => { window.initIcons && window.initIcons(); });
+                        const ui = data.evaluation?.ui || {};
+                        if (ui.safety_screen) {
+                            this.safetyScreenOpen = true;
+                            document.body.classList.add('overflow-hidden');
+                            this.$nextTick(() => { window.initIcons && window.initIcons(); });
+                        } else if (ui.modal?.length || ui.card) {
+                            this.resultModalOpen = true;
+                            document.body.classList.add('overflow-hidden');
+                            this.$nextTick(() => { window.initIcons && window.initIcons(); });
+                        } else if (ui.toast) {
+                            this.showToast('Log tersimpan; kondisi hari ini dalam rentang normal. Skrining awal, bukan diagnosis medis.');
+                        } else {
+                            window.location.reload();
+                        }
 
                     } catch (err) {
                         this.errorMessage = err.message || 'Terjadi kesalahan sistem, silakan coba lagi.';
@@ -860,20 +1291,50 @@
                     }
                 },
 
-                async dismissAlert(alertType, score) {
+                async dismissAlert(alertType) {
+                    if (this.dismissingAlertTypes.includes(alertType)) {
+                        return false;
+                    }
+
+                    this.alertErrorMessage = '';
+                    this.dismissingAlertTypes.push(alertType);
+
                     try {
-                        await fetch('{{ route('student.alerts.dismiss') }}', {
+                        const response = await fetch('{{ route('student.alerts.dismiss') }}', {
                             method: 'POST',
                             headers: {
                                 'Content-Type': 'application/json',
                                 'Accept': 'application/json',
                                 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
                             },
-                            body: JSON.stringify({ alert_type: alertType, score: score })
+                            body: JSON.stringify({ alert_type: alertType })
                         });
+                        const data = await response.json();
+
+                        if (!response.ok) {
+                            throw new Error(data.message || 'Alert gagal ditunda. Silakan coba lagi.');
+                        }
+
+                        return true;
                     } catch (e) {
-                        console.error('Failed to dismiss alert:', e);
+                        this.alertErrorMessage = e.message || 'Alert gagal ditunda. Silakan coba lagi.';
+                        return false;
+                    } finally {
+                        this.dismissingAlertTypes = this.dismissingAlertTypes.filter(type => type !== alertType);
                     }
+                },
+
+                async dismissModalAlerts() {
+                    const alertTypes = this.evaluationResult?.ui?.modal || [];
+
+                    for (const alertType of alertTypes) {
+                        const dismissed = await this.dismissAlert(alertType);
+                        if (!dismissed) {
+                            return;
+                        }
+                    }
+
+                    this.closeResultModal();
                 }
             };
         }

@@ -9,15 +9,632 @@ use PHPUnit\Framework\TestCase;
 
 class CdsEvaluatorTest extends TestCase
 {
-    protected CdsEvaluatorService $evaluator;
+    private CdsEvaluatorService $evaluator;
 
     protected function setUp(): void
     {
         parent::setUp();
-        $this->evaluator = new CdsEvaluatorService();
+        $this->evaluator = new CdsEvaluatorService;
     }
 
-    protected function normalDay(string $date = '2026-11-14'): array
+    public function test_specification_scenarios_match_the_v2_2_reference(): void
+    {
+        foreach ($this->referenceScenarios() as $scenarioId => $scenario) {
+            $result = $this->evaluator->evaluate(
+                $scenario['today'],
+                $scenario['history'],
+                $scenario['profile'],
+                $scenario['weekly']
+            );
+            $expected = $scenario['expected'];
+
+            $this->assertSame($expected['fatigue_score'], $result['fatigue_score'], "Scenario {$scenarioId}: fatigue score");
+            $this->assertSame($expected['gastric_score'], $result['gastric_score'], "Scenario {$scenarioId}: gastric score");
+            $this->assertSame($expected['final_level'], $result['final_level'], "Scenario {$scenarioId}: final level");
+            $this->assertSame($expected['fatigue_level'], $result['fatigue_level'], "Scenario {$scenarioId}: fatigue level");
+            $this->assertSame($expected['gastric_level'], $result['gastric_level'], "Scenario {$scenarioId}: gastric level");
+            $this->assertSame($expected['rules'], $result['rules_triggered'], "Scenario {$scenarioId}: rules");
+            $this->assertSame($expected['safety'], $result['safety']['urgency'], "Scenario {$scenarioId}: safety");
+            $this->assertSame($expected['acute_hint'], $result['acute_hint'], "Scenario {$scenarioId}: acute hint");
+            $this->assertSame($expected['counseling_referral'], $result['counseling_referral'], "Scenario {$scenarioId}: counseling");
+            $this->assertSame($expected['safety'] !== null, $result['ui']['safety_screen'], "Scenario {$scenarioId}: safety screen");
+            if ($expected['acute_hint']) {
+                $this->assertSame('Kemungkinan Gangguan Pencernaan Akut', $result['alerts'][0]['title'], "Scenario {$scenarioId}: acute title");
+            }
+            $this->assertSame('2.2.0', $result['rules_version'], "Scenario {$scenarioId}: rules version");
+        }
+    }
+
+    public function test_missing_days_break_sleep_streaks_and_do_not_count_as_filled_days(): void
+    {
+        $today = array_merge($this->normalDay('2026-11-14'), [
+            'sleep_hours' => 5.0,
+            'stress_level' => 3,
+        ]);
+        $history = [
+            array_merge($this->normalDay('2026-11-12'), ['sleep_hours' => 5.0]),
+        ];
+
+        $result = $this->evaluator->evaluate($today, $history);
+
+        $this->assertSame(1, $result['derived_features']['sleep_streak']);
+        $this->assertSame(2, $result['derived_features']['low_sleep_days_7']);
+        $this->assertSame(2, $result['derived_features']['filled_days_7']);
+    }
+
+    public function test_weekly_screening_does_not_change_fatigue_or_gastric_daily_scores(): void
+    {
+        $today = $this->normalDay('2026-11-14');
+        $weekly = [
+            'interference' => '0',
+            'otc_use' => 'tidak',
+            'phq2' => 4,
+            'gad2' => 1,
+        ];
+
+        $result = $this->evaluator->evaluate($today, [], null, $weekly);
+
+        $this->assertSame(0, $result['fatigue_score']);
+        $this->assertSame(0, $result['gastric_score']);
+        $this->assertSame('NORMAL', $result['final_level']);
+        $this->assertTrue($result['counseling_referral']);
+    }
+
+    public function test_complaint_patterns_and_weekly_otc_use_can_independently_raise_levels(): void
+    {
+        $date = '2026-11-14';
+        $k2Today = array_merge($this->normalDay($date), [
+            'complaints' => ['perih'],
+            'severity' => 3,
+            'daily_flags' => ['nsaid'],
+        ]);
+        $k2History = $this->history($date, 4, [
+            1 => ['complaints' => ['perih'], 'severity' => 3],
+        ]);
+        $k2Result = $this->evaluator->evaluate($k2Today, $k2History);
+
+        $this->assertSame(3, $k2Result['gastric_score']);
+        $this->assertSame('PERLU_PERHATIAN', $k2Result['gastric_level']);
+        $this->assertContains('M-K2', $k2Result['rules_triggered']);
+
+        $hitDay = ['meal_freq' => 2, 'late_eating_hours' => 1, 'stress_level' => 3];
+        $mPatternToday = $this->normalDay($date);
+        $mPatternHistory = $this->history($date, 4, [
+            4 => $hitDay,
+            3 => $hitDay,
+            2 => $hitDay,
+        ]);
+        $mPatternResult = $this->evaluator->evaluate($mPatternToday, $mPatternHistory);
+
+        $this->assertSame(3, $mPatternResult['derived_features']['gastric_hit_days_5']);
+        $this->assertSame('PERLU_PERHATIAN', $mPatternResult['gastric_level']);
+        $this->assertContains('M-P', $mPatternResult['rules_triggered']);
+
+        $weeklyResult = $this->evaluator->evaluate(
+            $mPatternToday,
+            [],
+            null,
+            ['interference' => '0', 'otc_use' => 'rutin']
+        );
+
+        $this->assertSame('PERHATIAN_MANDIRI', $weeklyResult['weekly_level']);
+        $this->assertContains('M-W3', $weeklyResult['rules_triggered']);
+    }
+
+    public function test_unknown_red_flag_ids_do_not_trigger_the_safety_layer(): void
+    {
+        $result = $this->evaluator->evaluate(
+            array_merge($this->normalDay('2026-11-14'), [
+                'red_flags' => ['RF-99'],
+            ])
+        );
+
+        $this->assertSame([
+            'triggered' => false,
+            'urgency' => null,
+            'red_flags' => [],
+        ], $result['safety']);
+        $this->assertSame('NORMAL', $result['final_level']);
+    }
+
+    /**
+     * @return array<string, array{
+     *     today: array,
+     *     history: array,
+     *     profile: ?UserProfile,
+     *     weekly: ?array,
+     *     expected: array
+     * }>
+     */
+    private function referenceScenarios(): array
+    {
+        $date = '2026-11-14';
+        $normal = fn (array $overrides = []): array => array_merge($this->normalDay($date), $overrides);
+        $sleepFive = ['sleep_hours' => 5.0, 'stress_level' => 3, 'freshness' => 3];
+        $case14 = ['meal_freq' => 2, 'food_categories' => ['Pedas', 'High-Caffeine'], 'stress_level' => 3];
+        $badM = ['meal_freq' => 2, 'late_eating_hours' => 1, 'stress_level' => 3];
+        $repeatedSevereDay = [
+            'sleep_hours' => 4.0,
+            'meal_freq' => 2,
+            'food_categories' => ['Pedas'],
+            'late_eating_hours' => 1,
+            'stress_level' => 4,
+            'freshness' => 1,
+            'complaints' => ['lelah', 'perih'],
+            'severity' => 3,
+        ];
+
+        return [
+            '1' => $this->scenario($normal(), $this->history($date, 6), null, null, 0, 0, 'NORMAL', 'NORMAL', 'NORMAL', [], null, false, false),
+            '2' => $this->scenario($normal(['sleep_hours' => 5.5, 'freshness' => 3]), $this->history($date, 6), null, null, 2, 0, 'PERHATIAN_MANDIRI', 'PERHATIAN_MANDIRI', 'NORMAL', ['F-01'], null, false, false),
+            '3' => $this->scenario(
+                $normal($sleepFive),
+                $this->history($date, 6, [2 => $sleepFive, 1 => $sleepFive]),
+                null,
+                null,
+                4,
+                1,
+                'PERHATIAN_MANDIRI',
+                'PERHATIAN_MANDIRI',
+                'NORMAL',
+                ['F-CAP'],
+                null,
+                false,
+                false
+            ),
+            '3b' => $this->scenario(
+                $normal($sleepFive),
+                $this->history($date, 6, [3 => $sleepFive, 2 => $sleepFive, 1 => $sleepFive]),
+                null,
+                null,
+                4,
+                1,
+                'PERLU_PERHATIAN',
+                'PERLU_PERHATIAN',
+                'NORMAL',
+                ['F-02'],
+                null,
+                false,
+                false
+            ),
+            '4' => $this->scenario(
+                $normal([
+                    'sleep_hours' => 6.5,
+                    'stress_level' => 4,
+                    'freshness' => 2,
+                    'complaints' => ['lelah'],
+                ]),
+                [],
+                null,
+                null,
+                4,
+                1,
+                'PERLU_PERHATIAN',
+                'PERLU_PERHATIAN',
+                'NORMAL',
+                ['F-02'],
+                null,
+                false,
+                false
+            ),
+            '5' => $this->scenario(
+                $normal(['complaints' => ['perih'], 'severity' => 3]),
+                [],
+                null,
+                null,
+                0,
+                2,
+                'PERHATIAN_MANDIRI',
+                'NORMAL',
+                'PERHATIAN_MANDIRI',
+                ['M-K1'],
+                null,
+                false,
+                false
+            ),
+            '6' => $this->scenario(
+                $normal(['complaints' => ['perih'], 'severity' => 3, 'meal_freq' => 2, 'food_categories' => ['Pedas']]),
+                [],
+                null,
+                null,
+                0,
+                5,
+                'PERLU_PERHATIAN',
+                'NORMAL',
+                'PERLU_PERHATIAN',
+                ['M-02'],
+                null,
+                false,
+                false
+            ),
+            '7' => $this->scenario(
+                $normal(['complaints' => ['perih'], 'severity' => 2]),
+                $this->history($date, 4, [
+                    2 => ['complaints' => ['perih'], 'severity' => 2],
+                    1 => ['complaints' => ['perih'], 'severity' => 2],
+                ]),
+                null,
+                null,
+                0,
+                1,
+                'PERLU_PERHATIAN',
+                'NORMAL',
+                'PERLU_PERHATIAN',
+                ['M-K1', 'M-K3'],
+                null,
+                false,
+                false
+            ),
+            '8' => $this->scenario(
+                $normal(['sleep_hours' => 5.0, 'stress_level' => 3, 'freshness' => 3]),
+                $this->history($date, 6, [
+                    6 => ['sleep_hours' => 4.0],
+                    5 => ['sleep_hours' => 8.0],
+                    4 => ['sleep_hours' => 4.0],
+                    3 => ['sleep_hours' => 8.0],
+                    2 => ['sleep_hours' => 4.0],
+                    1 => ['sleep_hours' => 8.0],
+                ]),
+                null,
+                null,
+                3,
+                1,
+                'PERHATIAN_MANDIRI',
+                'PERHATIAN_MANDIRI',
+                'NORMAL',
+                ['F-01'],
+                null,
+                false,
+                false
+            ),
+            '9a' => $this->scenario($normal(['meal_freq' => 2]), [], null, null, 0, 2, 'NORMAL', 'NORMAL', 'NORMAL', [], null, false, false),
+            '9b' => $this->scenario(
+                $normal(['meal_freq' => 2]),
+                [],
+                $this->profile(['p1_gastric_history' => 'Ya', 'p3_nsaid_usage' => 'Rutin']),
+                null,
+                0,
+                4,
+                'PERHATIAN_MANDIRI',
+                'NORMAL',
+                'PERHATIAN_MANDIRI',
+                ['M-01'],
+                null,
+                false,
+                false
+            ),
+            '10' => $this->scenario(
+                $normal(),
+                $this->history($date, 6),
+                $this->profile(['p1_gastric_history' => 'Ya', 'p3_nsaid_usage' => 'Rutin']),
+                null,
+                0,
+                0,
+                'NORMAL',
+                'NORMAL',
+                'NORMAL',
+                [],
+                null,
+                false,
+                false
+            ),
+            '11' => $this->scenario(
+                $normal($repeatedSevereDay),
+                $this->history($date, 6, [
+                    4 => $repeatedSevereDay,
+                    3 => $repeatedSevereDay,
+                    2 => $repeatedSevereDay,
+                    1 => $repeatedSevereDay,
+                ]),
+                null,
+                null,
+                8,
+                8,
+                'PERLU_PERHATIAN',
+                'PERLU_PERHATIAN',
+                'PERLU_PERHATIAN',
+                ['F-02', 'M-02'],
+                null,
+                false,
+                false
+            ),
+            '14' => $this->scenario($normal($case14), $this->history($date, 6), null, null, 0, 3, 'PERHATIAN_MANDIRI', 'NORMAL', 'PERHATIAN_MANDIRI', ['M-01'], null, false, false),
+            '15' => $this->scenario(
+                $normal($case14 + ['complaints' => ['perih'], 'severity' => 2]),
+                $this->history($date, 6),
+                null,
+                null,
+                0,
+                5,
+                'PERLU_PERHATIAN',
+                'NORMAL',
+                'PERLU_PERHATIAN',
+                ['M-02'],
+                null,
+                false,
+                false
+            ),
+            '15b' => $this->scenario(
+                $normal($case14 + ['complaints' => ['perih'], 'severity' => 4]),
+                $this->history($date, 6),
+                null,
+                null,
+                0,
+                6,
+                'PERLU_PERHATIAN',
+                'NORMAL',
+                'PERLU_PERHATIAN',
+                ['M-02'],
+                null,
+                false,
+                false
+            ),
+            '16' => $this->scenario(
+                $normal($case14 + ['complaints' => ['mual']]),
+                $this->history($date, 6),
+                null,
+                null,
+                0,
+                4,
+                'PERHATIAN_MANDIRI',
+                'NORMAL',
+                'PERHATIAN_MANDIRI',
+                ['M-01'],
+                null,
+                false,
+                false
+            ),
+            '17a' => $this->scenario(
+                $normal($badM),
+                $this->history($date, 4, [1 => $badM]),
+                null,
+                null,
+                0,
+                5,
+                'PERHATIAN_MANDIRI',
+                'NORMAL',
+                'PERHATIAN_MANDIRI',
+                ['M-CAP'],
+                null,
+                false,
+                false
+            ),
+            '17b' => $this->scenario(
+                $normal($badM),
+                $this->history($date, 5, [
+                    3 => $badM,
+                    1 => $badM,
+                ]),
+                null,
+                null,
+                0,
+                5,
+                'PERLU_PERHATIAN',
+                'NORMAL',
+                'PERLU_PERHATIAN',
+                ['M-02'],
+                null,
+                false,
+                false
+            ),
+            '18' => $this->scenario($normal(['meal_freq' => 2, 'daily_flags' => ['puasa']]), [], null, null, 0, 0, 'NORMAL', 'NORMAL', 'NORMAL', [], null, false, false),
+            '19' => $this->scenario($normal(['daily_flags' => ['sarapan_terlewat']]), [], null, null, 0, 1, 'NORMAL', 'NORMAL', 'NORMAL', [], null, false, false),
+            '20' => $this->scenario(
+                $normal(['complaints' => ['perih'], 'severity' => 2, 'red_flags' => ['RF-01']]),
+                [],
+                null,
+                null,
+                0,
+                1,
+                'PERLU_PERHATIAN',
+                'NORMAL',
+                'PERHATIAN_MANDIRI',
+                ['M-K1'],
+                'URGENT',
+                false,
+                false
+            ),
+            '21' => $this->scenario(
+                $normal([
+                    'complaints' => ['heartburn'],
+                    'severity' => 2,
+                    'complaint_detail' => ['muntah' => 'berulang'],
+                ]),
+                [],
+                null,
+                null,
+                0,
+                1,
+                'PERLU_PERHATIAN',
+                'NORMAL',
+                'PERHATIAN_MANDIRI',
+                ['M-K1'],
+                'SEGERA',
+                false,
+                false
+            ),
+            '22' => $this->scenario(
+                $normal(['complaints' => ['heartburn'], 'severity' => 2, 'duration_band' => '1-3 bulan']),
+                [],
+                null,
+                null,
+                0,
+                1,
+                'PERLU_PERHATIAN',
+                'NORMAL',
+                'PERLU_PERHATIAN',
+                ['M-K1', 'M-D'],
+                null,
+                false,
+                false
+            ),
+            '23' => $this->scenario(
+                $normal(['complaints' => ['perih'], 'severity' => 2]),
+                $this->history($date, 6, [
+                    2 => ['complaints' => ['perih'], 'severity' => 2],
+                ]),
+                null,
+                ['interference' => '1-2', 'otc_use' => 'tidak'],
+                0,
+                1,
+                'PERLU_PERHATIAN',
+                'NORMAL',
+                'PERLU_PERHATIAN',
+                ['M-K1', 'M-W1'],
+                null,
+                false,
+                false
+            ),
+            '24' => $this->scenario(
+                $normal([
+                    'complaints' => ['perih'],
+                    'severity' => 3,
+                    'meal_freq' => 2,
+                    'food_categories' => ['Pedas'],
+                    'infection_hints' => ['gejala_baru', 'kontak_sakit'],
+                ]),
+                $this->history($date, 6),
+                null,
+                null,
+                0,
+                5,
+                'PERLU_PERHATIAN',
+                'NORMAL',
+                'PERLU_PERHATIAN',
+                ['M-02'],
+                null,
+                true,
+                false
+            ),
+            '25' => $this->scenario(
+                $normal(),
+                $this->history($date, 6),
+                null,
+                ['interference' => '0', 'otc_use' => 'tidak', 'phq2' => 4, 'gad2' => 1],
+                0,
+                0,
+                'NORMAL',
+                'NORMAL',
+                'NORMAL',
+                [],
+                null,
+                false,
+                true
+            ),
+            '26' => $this->scenario(
+                $normal(['complaints' => ['perih'], 'severity' => 2]),
+                $this->history($date, 6),
+                null,
+                ['interference' => '0', 'otc_use' => 'rutin', 'otc_improved' => 'belum'],
+                0,
+                1,
+                'PERLU_PERHATIAN',
+                'NORMAL',
+                'PERLU_PERHATIAN',
+                ['M-K1', 'M-W2'],
+                null,
+                false,
+                false
+            ),
+            '27' => $this->scenario($normal(['daily_flags' => ['merokok', 'nsaid']]), [], null, null, 0, 0, 'NORMAL', 'NORMAL', 'NORMAL', [], null, false, false),
+            '28' => $this->scenario(
+                $normal(['complaints' => ['perih'], 'severity' => 3, 'daily_flags' => ['nsaid']]),
+                [],
+                null,
+                null,
+                0,
+                3,
+                'PERHATIAN_MANDIRI',
+                'NORMAL',
+                'PERHATIAN_MANDIRI',
+                ['M-01'],
+                null,
+                false,
+                false
+            ),
+            '29' => $this->scenario(
+                $normal(['complaints' => ['perih'], 'severity' => 3, 'daily_flags' => ['rebahan']]),
+                [],
+                $this->profile([
+                    'p2_smoking' => 'Rutin',
+                    'p3_nsaid_usage' => 'Rutin',
+                    'p5_ulcer_history' => 'Ya',
+                ]),
+                null,
+                0,
+                5,
+                'PERLU_PERHATIAN',
+                'NORMAL',
+                'PERLU_PERHATIAN',
+                ['M-02'],
+                null,
+                false,
+                false
+            ),
+            '30' => $this->scenario(
+                $normal([
+                    'stress_level' => 5,
+                    'meal_freq' => 1,
+                    'food_categories' => ['Pedas'],
+                    'late_eating_hours' => 1,
+                    'complaints' => ['perih'],
+                    'severity' => 5,
+                ]),
+                $this->history($date, 6),
+                $this->profile([
+                    'p1_gastric_history' => 'Ya',
+                    'p2_smoking' => 'Rutin',
+                    'p3_nsaid_usage' => 'Rutin',
+                ]),
+                null,
+                1,
+                11,
+                'PERLU_PERHATIAN',
+                'NORMAL',
+                'PERLU_PERHATIAN',
+                ['M-02'],
+                null,
+                false,
+                false
+            ),
+        ];
+    }
+
+    private function scenario(
+        array $today,
+        array $history,
+        ?UserProfile $profile,
+        ?array $weekly,
+        int $fatigueScore,
+        int $gastricScore,
+        string $finalLevel,
+        string $fatigueLevel,
+        string $gastricLevel,
+        array $rules,
+        ?string $safety,
+        bool $acuteHint,
+        bool $counselingReferral
+    ): array {
+        return [
+            'today' => $today,
+            'history' => $history,
+            'profile' => $profile,
+            'weekly' => $weekly,
+            'expected' => [
+                'fatigue_score' => $fatigueScore,
+                'gastric_score' => $gastricScore,
+                'final_level' => $finalLevel,
+                'fatigue_level' => $fatigueLevel,
+                'gastric_level' => $gastricLevel,
+                'rules' => $rules,
+                'safety' => $safety,
+                'acute_hint' => $acuteHint,
+                'counseling_referral' => $counselingReferral,
+            ],
+        ];
+    }
+
+    private function normalDay(string $date): array
     {
         return [
             'date' => $date,
@@ -28,306 +645,30 @@ class CdsEvaluatorTest extends TestCase
             'stress_level' => 2,
             'complaints' => ['tidak_ada'],
             'freshness' => 4,
+            'severity' => null,
+            'daily_flags' => [],
+            'complaint_detail' => [],
+            'infection_hints' => [],
+            'red_flags' => [],
         ];
     }
 
-    /** Skenario 1: Semua hari normal -> NORMAL */
-    public function test_scenario_01_all_normal_days_returns_normal(): void
+    private function history(string $todayDate, int $days, array $overrides = []): array
     {
-        $today = $this->normalDay('2026-11-14');
-        $history = [
-            $this->normalDay('2026-11-13'),
-            $this->normalDay('2026-11-12'),
-            $this->normalDay('2026-11-11'),
-        ];
+        $history = [];
+        for ($daysAgo = $days; $daysAgo >= 1; $daysAgo--) {
+            $date = Carbon::parse($todayDate)->subDays($daysAgo)->toDateString();
+            $history[] = array_merge(
+                $this->normalDay($date),
+                $overrides[$daysAgo] ?? []
+            );
+        }
 
-        $result = $this->evaluator->evaluate($today, $history);
-
-        $this->assertEquals(0, $result['fatigue_score']);
-        $this->assertEquals(0, $result['gastric_score']);
-        $this->assertEquals('NORMAL', $result['final_level']);
-        $this->assertEmpty($result['alerts']);
+        return $history;
     }
 
-    /** Skenario 2: Hari ini tidur 5.5 jam, segar 3 -> PERHATIAN_MANDIRI */
-    public function test_scenario_02_short_sleep_single_day_returns_perhatian_mandiri(): void
+    private function profile(array $attributes): UserProfile
     {
-        $today = array_merge($this->normalDay(), [
-            'sleep_hours' => 5.5,
-            'freshness' => 3,
-        ]);
-        $history = [
-            $this->normalDay('2026-11-13'),
-            $this->normalDay('2026-11-12'),
-        ];
-
-        $result = $this->evaluator->evaluate($today, $history);
-
-        $this->assertEquals(2, $result['fatigue_score']);
-        $this->assertEquals(0, $result['gastric_score']);
-        $this->assertEquals('PERHATIAN_MANDIRI', $result['final_level']);
-    }
-
-    /** Skenario 3: Tidur 5 jam selama 3 hari terakhir, stres 3, segar 3 -> PERLU_PERHATIAN (Kelelahan) */
-    public function test_scenario_03_sleep_streak_3_days_returns_perlu_perhatian(): void
-    {
-        $today = array_merge($this->normalDay('2026-11-14'), [
-            'sleep_hours' => 5.0,
-            'stress_level' => 3,
-            'freshness' => 3,
-        ]);
-        $history = [
-            array_merge($this->normalDay('2026-11-13'), ['sleep_hours' => 5.0]),
-            array_merge($this->normalDay('2026-11-12'), ['sleep_hours' => 5.0]),
-        ];
-
-        $result = $this->evaluator->evaluate($today, $history);
-
-        $this->assertEquals(4, $result['fatigue_score']);
-        $this->assertEquals(1, $result['gastric_score']); // Dari stres 3 (M4)
-        $this->assertEquals('PERLU_PERHATIAN', $result['final_level']);
-        $this->assertEquals('PERLU_PERHATIAN', $result['fatigue_level']);
-        $this->assertCount(1, $result['alerts']);
-        $this->assertEquals('FATIGUE', $result['alerts'][0]['type']);
-    }
-
-    /** Skenario 4: Tidur 6.5 jam, stres 4, segar 2, chip lelah -> PERLU_PERHATIAN (Kelelahan) */
-    public function test_scenario_04_sleep_mild_with_high_stress_and_both_subjective_fatigue(): void
-    {
-        $today = array_merge($this->normalDay(), [
-            'sleep_hours' => 6.5,
-            'stress_level' => 4,
-            'freshness' => 2,
-            'complaints' => ['lelah'],
-        ]);
-
-        $result = $this->evaluator->evaluate($today, []);
-
-        // F1=1 (6.5j), F2=0, F3=1 (stres 4), F4=2 (segar 2 + chip lelah) -> Total F = 4
-        $this->assertEquals(4, $result['fatigue_score']);
-        $this->assertEquals(1, $result['gastric_score']); // stres 4 -> M4=1
-        $this->assertEquals('PERLU_PERHATIAN', $result['final_level']);
-        $this->assertEquals('PERLU_PERHATIAN', $result['fatigue_level']);
-    }
-
-    /** Skenario 5: Hari ini chip perih, makan 3x Netral -> PERHATIAN_MANDIRI (aturan M-K1) */
-    public function test_scenario_05_perih_complaint_triggers_mk1_perhatian_mandiri(): void
-    {
-        $today = array_merge($this->normalDay(), [
-            'complaints' => ['perih'],
-            'meal_freq' => 3,
-            'food_categories' => ['Netral'],
-        ]);
-
-        $result = $this->evaluator->evaluate($today, []);
-
-        $this->assertEquals(0, $result['fatigue_score']);
-        $this->assertEquals(2, $result['gastric_score']); // Dari M5=2
-        $this->assertEquals('PERHATIAN_MANDIRI', $result['final_level']);
-        $this->assertContains('M-K1', $result['rules_triggered']);
-    }
-
-    /** Skenario 6: Chip perih, makan 2x, Pedas, makan malam 3 jam -> PERLU_PERHATIAN (Maag) */
-    public function test_scenario_06_gastric_risk_with_complaint_low_meals_spicy(): void
-    {
-        $today = array_merge($this->normalDay(), [
-            'complaints' => ['perih'],
-            'meal_freq' => 2,
-            'food_categories' => ['Pedas'],
-            'late_eating_hours' => 3,
-        ]);
-
-        $result = $this->evaluator->evaluate($today, []);
-
-        // M1=2 (2x), M2=1 (Pedas), M3=0, M4=0, M5=2 (perih) -> Total M = 5
-        $this->assertEquals(0, $result['fatigue_score']);
-        $this->assertEquals(5, $result['gastric_score']);
-        $this->assertEquals('PERLU_PERHATIAN', $result['final_level']);
-        $this->assertEquals('PERLU_PERHATIAN', $result['gastric_level']);
-        $this->assertEquals('GASTRIC', $result['alerts'][0]['type']);
-    }
-
-    /** Skenario 7: Chip perih pada 3 dari 5 hari terakhir, hari ini makan 3x Netral -> PERLU_PERHATIAN (M-K3) */
-    public function test_scenario_07_gastric_complaint_3_of_5_days_triggers_mk3(): void
-    {
-        $today = array_merge($this->normalDay('2026-11-14'), [
-            'complaints' => ['perih'],
-        ]);
-        $history = [
-            array_merge($this->normalDay('2026-11-13'), ['complaints' => ['perih']]),
-            array_merge($this->normalDay('2026-11-12'), ['complaints' => ['perih']]),
-            $this->normalDay('2026-11-11'),
-            $this->normalDay('2026-11-10'),
-        ];
-
-        $result = $this->evaluator->evaluate($today, $history);
-
-        $this->assertEquals(2, $result['gastric_score']);
-        $this->assertEquals('PERLU_PERHATIAN', $result['gastric_level']);
-        $this->assertContains('M-K3', $result['rules_triggered']);
-    }
-
-    /** Skenario 8: Tidur selang-seling (non-beruntun), 4 hari < 6 jam -> PERHATIAN_MANDIRI (F2 non-beruntun) */
-    public function test_scenario_08_non_consecutive_low_sleep_days(): void
-    {
-        // 4, 8, 4, 8, 4, 8, hari ini 5 jam
-        $today = array_merge($this->normalDay('2026-11-14'), [
-            'sleep_hours' => 5.0,
-            'stress_level' => 3,
-            'freshness' => 3,
-        ]);
-        $history = [
-            array_merge($this->normalDay('2026-11-13'), ['sleep_hours' => 8.0]),
-            array_merge($this->normalDay('2026-11-12'), ['sleep_hours' => 4.0]),
-            array_merge($this->normalDay('2026-11-11'), ['sleep_hours' => 8.0]),
-            array_merge($this->normalDay('2026-11-10'), ['sleep_hours' => 4.0]),
-            array_merge($this->normalDay('2026-11-09'), ['sleep_hours' => 8.0]),
-            array_merge($this->normalDay('2026-11-08'), ['sleep_hours' => 4.0]),
-        ];
-
-        $result = $this->evaluator->evaluate($today, $history);
-
-        // F1=2 (5j), F2=1 (non-beruntun 4 hari <6j dalam seminggu), F3=0 (stres 3 < 4), F4=0 -> Total F = 3
-        $this->assertEquals(3, $result['fatigue_score']);
-        $this->assertEquals('PERHATIAN_MANDIRI', $result['fatigue_level']);
-        $this->assertContains('F2-3', $result['rules_triggered']);
-    }
-
-    /** Skenario 9a: Hari ini makan 2x Netral, tanpa keluhan, tanpa profil berisiko -> NORMAL */
-    public function test_scenario_09a_meal_2x_without_profile_booster_returns_normal(): void
-    {
-        $today = array_merge($this->normalDay(), [
-            'meal_freq' => 2,
-            'food_categories' => ['Netral'],
-        ]);
-
-        $result = $this->evaluator->evaluate($today, [], null);
-
-        $this->assertEquals(2, $result['gastric_score']);
-        $this->assertEquals('NORMAL', $result['final_level']);
-    }
-
-    /** Skenario 9b: Kasus 9a dengan P1 = Ya dan P3 = Rutin -> PERHATIAN_MANDIRI (penguat profil) */
-    public function test_scenario_09b_meal_2x_with_profile_booster_boosts_to_perhatian_mandiri(): void
-    {
-        $today = array_merge($this->normalDay(), [
-            'meal_freq' => 2,
-            'food_categories' => ['Netral'],
-        ]);
-
-        $profile = new UserProfile([
-            'p1_gastric_history' => 'Ya',
-            'p2_smoking' => 'Tidak',
-            'p3_nsaid_usage' => 'Rutin',
-        ]);
-
-        $result = $this->evaluator->evaluate($today, [], $profile);
-
-        // Skor dasar = 2. Booster P1 (+1) + P3 (+1) = +2. Total M = 4.
-        $this->assertEquals(4, $result['gastric_score']);
-        $this->assertEquals('PERHATIAN_MANDIRI', $result['final_level']);
-        $this->assertContains('M6-BOOSTER', $result['rules_triggered']);
-    }
-
-    /** Skenario 10: Semua hari normal, P1 = Ya dan P3 = Rutin -> NORMAL (booster tidak berlaku tanpa skor dasar) */
-    public function test_scenario_10_profile_booster_not_applied_when_base_score_is_zero(): void
-    {
-        $today = $this->normalDay();
-        $profile = new UserProfile([
-            'p1_gastric_history' => 'Ya',
-            'p2_smoking' => 'Tidak',
-            'p3_nsaid_usage' => 'Rutin',
-        ]);
-
-        $result = $this->evaluator->evaluate($today, [], $profile);
-
-        // Skor dasar = 0, jadi booster tidak diaktifkan. Total M = 0.
-        $this->assertEquals(0, $result['gastric_score']);
-        $this->assertEquals('NORMAL', $result['final_level']);
-    }
-
-    /** Skenario 11: Tidur 4j, makan 2x Pedas, makan malam 1j, stres 4, segar 1, chip lelah + perih -> F=8, M=8 */
-    public function test_scenario_11_extreme_fatigue_and_gastric_risk(): void
-    {
-        $today = [
-            'sleep_hours' => 4.0,
-            'meal_freq' => 2,
-            'food_categories' => ['Pedas'],
-            'late_eating_hours' => 1,
-            'stress_level' => 4,
-            'complaints' => ['lelah', 'perih'],
-            'freshness' => 1,
-        ];
-        $history = [
-            array_merge($this->normalDay('2026-11-13'), ['sleep_hours' => 4.0, 'complaints' => ['lelah', 'perih']]),
-            array_merge($this->normalDay('2026-11-12'), ['sleep_hours' => 4.0, 'complaints' => ['lelah', 'perih']]),
-            array_merge($this->normalDay('2026-11-11'), ['sleep_hours' => 4.0, 'complaints' => ['lelah', 'perih']]),
-            array_merge($this->normalDay('2026-11-10'), ['sleep_hours' => 4.0, 'complaints' => ['lelah', 'perih']]),
-        ];
-
-        $result = $this->evaluator->evaluate($today, $history);
-
-        $this->assertEquals(8, $result['fatigue_score']);
-        $this->assertEquals(8, $result['gastric_score']);
-        $this->assertEquals('PERLU_PERHATIAN', $result['final_level']);
-        $this->assertCount(2, $result['alerts']);
-    }
-
-    /** Skenario 12: Alert Kelelahan ditolak kemarin, skor sama hari ini -> ditekan (cooldown) */
-    public function test_scenario_12_alert_dismissal_cooldown_suppresses_same_score(): void
-    {
-        $today = array_merge($this->normalDay(), [
-            'sleep_hours' => 5.0,
-            'stress_level' => 3,
-            'freshness' => 3,
-        ]);
-        $history = [
-            array_merge($this->normalDay('2026-11-13'), ['sleep_hours' => 5.0]),
-            array_merge($this->normalDay('2026-11-12'), ['sleep_hours' => 5.0]),
-        ];
-
-        $dismissals = [
-            [
-                'alert_type' => 'FATIGUE',
-                'score_at_dismissal' => 4,
-                'dismissed_at' => Carbon::now()->subDay()->toDateTimeString(),
-            ],
-        ];
-
-        $result = $this->evaluator->evaluate($today, $history, null, $dismissals);
-
-        $this->assertEquals('PERLU_PERHATIAN', $result['fatigue_level']);
-        $this->assertTrue($result['alerts'][0]['suppressed']);
-        $this->assertTrue($result['cooldown_suppressed']);
-    }
-
-    /** Skenario 13: Alert ditolak kemarin tapi hari ini skor naik -> cooldown TIDAK menekan alert */
-    public function test_scenario_13_alert_cooldown_does_not_suppress_if_score_increased(): void
-    {
-        $today = array_merge($this->normalDay(), [
-            'sleep_hours' => 3.5, // F1 = 3
-            'stress_level' => 4, // F3 = 1
-            'freshness' => 2,
-            'complaints' => ['lelah'], // F4 = 2
-        ]);
-        $history = [
-            array_merge($this->normalDay('2026-11-13'), ['sleep_hours' => 5.0]),
-            array_merge($this->normalDay('2026-11-12'), ['sleep_hours' => 5.0]),
-        ];
-
-        // Total F = 3 + 2 (streak 3) + 1 + 2 = 8
-        $dismissals = [
-            [
-                'alert_type' => 'FATIGUE',
-                'score_at_dismissal' => 4,
-                'dismissed_at' => Carbon::now()->subDay()->toDateTimeString(),
-            ],
-        ];
-
-        $result = $this->evaluator->evaluate($today, $history, null, $dismissals);
-
-        $this->assertGreaterThan(4, $result['fatigue_score']);
-        $this->assertFalse($result['alerts'][0]['suppressed']);
-        $this->assertFalse($result['cooldown_suppressed']);
+        return new UserProfile($attributes);
     }
 }

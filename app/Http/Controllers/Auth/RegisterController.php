@@ -35,12 +35,14 @@ class RegisterController extends Controller
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
             'password' => ['required', 'confirmed', Password::defaults()],
 
-            // Langkah 2: Profil Faktor Risiko Wajib (v2.1)
+            // Langkah 2: Profil Faktor Risiko Wajib
             'p1_gastric_history' => ['required', 'in:Ya,Tidak,Tidak tahu'],
             'p2_smoking' => ['required', 'in:Tidak,Kadang,Rutin'],
             'p3_nsaid_usage' => ['required', 'in:Tidak,Kadang,Rutin'],
-            'p4_chronic_conditions' => ['nullable', 'string', 'max:500'],
-            'consent' => ['accepted'],
+            'p5_ulcer_history' => ['required', 'in:Ya,Tidak,Tidak tahu'],
+            'p6_corticosteroid_usage' => ['required', 'in:Tidak,Kadang,Rutin'],
+            'p7_alcohol_usage' => ['required', 'in:Tidak,Kadang,Rutin'],
+            'consent' => ['required', 'accepted'],
         ], [
             'name.required' => 'Nama lengkap wajib diisi.',
             'nim.required' => 'NIM wajib diisi.',
@@ -53,6 +55,16 @@ class RegisterController extends Controller
             'p1_gastric_history.required' => 'Pilih riwayat maag/GERD.',
             'p2_smoking.required' => 'Pilih kebiasaan merokok.',
             'p3_nsaid_usage.required' => 'Pilih pemakaian obat pereda nyeri.',
+            'p5_ulcer_history.required' => 'Pilih riwayat tukak/perdarahan lambung atau endoskopi.',
+            'p6_corticosteroid_usage.required' => 'Pilih pemakaian kortikosteroid.',
+            'p7_alcohol_usage.required' => 'Pilih kebiasaan konsumsi alkohol.',
+            'p1_gastric_history.in' => 'Pilihan riwayat maag/GERD tidak valid.',
+            'p2_smoking.in' => 'Pilihan kebiasaan merokok tidak valid.',
+            'p3_nsaid_usage.in' => 'Pilihan pemakaian obat pereda nyeri tidak valid.',
+            'p5_ulcer_history.in' => 'Pilihan riwayat tukak/perdarahan lambung atau endoskopi tidak valid.',
+            'p6_corticosteroid_usage.in' => 'Pilihan pemakaian kortikosteroid tidak valid.',
+            'p7_alcohol_usage.in' => 'Pilihan kebiasaan konsumsi alkohol tidak valid.',
+            'consent.required' => 'Persetujuan pemrosesan data kesehatan wajib dicentang.',
             'consent.accepted' => 'Persetujuan pemrosesan data kesehatan wajib dicentang.',
         ]);
 
@@ -73,7 +85,9 @@ class RegisterController extends Controller
                 'p1_gastric_history' => $validated['p1_gastric_history'],
                 'p2_smoking' => $validated['p2_smoking'],
                 'p3_nsaid_usage' => $validated['p3_nsaid_usage'],
-                'p4_chronic_conditions' => $validated['p4_chronic_conditions'] ?? null,
+                'p5_ulcer_history' => $validated['p5_ulcer_history'],
+                'p6_corticosteroid_usage' => $validated['p6_corticosteroid_usage'],
+                'p7_alcohol_usage' => $validated['p7_alcohol_usage'],
                 'consent_at' => now(),
             ]);
 

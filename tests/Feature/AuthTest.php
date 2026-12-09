@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use App\Models\UserProfile;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class AuthTest extends TestCase
@@ -139,7 +140,9 @@ class AuthTest extends TestCase
             'p1_gastric_history' => 'Ya',
             'p2_smoking' => 'Tidak',
             'p3_nsaid_usage' => 'Kadang',
-            'p4_chronic_conditions' => 'Alergi dingin',
+            'p5_ulcer_history' => 'Ya',
+            'p6_corticosteroid_usage' => 'Tidak',
+            'p7_alcohol_usage' => 'Kadang',
             'consent' => '1',
         ];
 
@@ -162,7 +165,270 @@ class AuthTest extends TestCase
         $this->assertEquals('Ya', $user->profile->p1_gastric_history);
         $this->assertEquals('Tidak', $user->profile->p2_smoking);
         $this->assertEquals('Kadang', $user->profile->p3_nsaid_usage);
+        $this->assertSame('Ya', $user->profile->p5_ulcer_history);
+        $this->assertSame('Tidak', $user->profile->p6_corticosteroid_usage);
+        $this->assertSame('Kadang', $user->profile->p7_alcohol_usage);
+        $this->assertNull($user->profile->c4_comorbidities);
         $this->assertNotNull($user->profile->consent_at);
+    }
+
+    public function test_registration_requires_all_additional_risk_factors(): void
+    {
+        $response = $this->post('/register', [
+            'name' => 'Budi Pratama',
+            'nim' => '2201011088',
+            'email' => 'budi.missing-profile@student.ac.id',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+            'p1_gastric_history' => 'Tidak',
+            'p2_smoking' => 'Tidak',
+            'p3_nsaid_usage' => 'Tidak',
+            'consent' => '1',
+        ]);
+
+        $response->assertSessionHasErrors([
+            'p5_ulcer_history' => 'Pilih riwayat tukak/perdarahan lambung atau endoskopi.',
+            'p6_corticosteroid_usage' => 'Pilih pemakaian kortikosteroid.',
+            'p7_alcohol_usage' => 'Pilih kebiasaan konsumsi alkohol.',
+        ]);
+        $this->assertDatabaseMissing('users', ['email' => 'budi.missing-profile@student.ac.id']);
+    }
+
+    public function test_registration_rejects_an_invalid_risk_factor_option(): void
+    {
+        $response = $this->post('/register', [
+            'name' => 'Budi Pratama',
+            'nim' => '2201011077',
+            'email' => 'budi.invalid-profile@student.ac.id',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+            'p1_gastric_history' => 'Tidak',
+            'p2_smoking' => 'Tidak',
+            'p3_nsaid_usage' => 'Tidak',
+            'p5_ulcer_history' => 'Tidak',
+            'p6_corticosteroid_usage' => 'Sering',
+            'p7_alcohol_usage' => 'Tidak',
+            'consent' => '1',
+        ]);
+
+        $response->assertSessionHasErrors([
+            'p6_corticosteroid_usage' => 'Pilihan pemakaian kortikosteroid tidak valid.',
+        ]);
+        $this->assertDatabaseMissing('users', ['email' => 'budi.invalid-profile@student.ac.id']);
+    }
+
+    public function test_registration_requires_consent_before_saving_health_profile(): void
+    {
+        $response = $this->post('/register', [
+            'name' => 'Budi Pratama',
+            'nim' => '2201011066',
+            'email' => 'budi.no-consent@student.ac.id',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+            'p1_gastric_history' => 'Tidak',
+            'p2_smoking' => 'Tidak',
+            'p3_nsaid_usage' => 'Tidak',
+            'p5_ulcer_history' => 'Tidak',
+            'p6_corticosteroid_usage' => 'Tidak',
+            'p7_alcohol_usage' => 'Tidak',
+        ]);
+
+        $response->assertSessionHasErrors([
+            'consent' => 'Persetujuan pemrosesan data kesehatan wajib dicentang.',
+        ]);
+        $this->assertDatabaseMissing('users', ['email' => 'budi.no-consent@student.ac.id']);
+    }
+
+    public function test_student_can_view_and_update_all_required_profile_factors(): void
+    {
+        $student = User::factory()->create([
+            'role' => 'student',
+            'verification_status' => 'verified',
+        ]);
+        $consentAt = now()->subDays(2);
+        $clinicalConsentAt = now()->subDays(10);
+
+        $profile = UserProfile::create([
+            'user_id' => $student->id,
+            'p1_gastric_history' => 'Tidak',
+            'p2_smoking' => 'Tidak',
+            'p3_nsaid_usage' => 'Tidak',
+            'consent_at' => $consentAt,
+            'consent_clinical_at' => $clinicalConsentAt,
+        ]);
+
+        $this->actingAs($student)
+            ->get(route('student.profile'))
+            ->assertOk()
+            ->assertSee('P7. Konsumsi alkohol')
+            ->assertSee('Pilih jawaban');
+
+        $response = $this->put(route('student.profile.update'), [
+            'p1_gastric_history' => 'Ya',
+            'p2_smoking' => 'Kadang',
+            'p3_nsaid_usage' => 'Rutin',
+            'p5_ulcer_history' => 'Tidak tahu',
+            'p6_corticosteroid_usage' => 'Kadang',
+            'p7_alcohol_usage' => 'Rutin',
+            'consent' => '1',
+        ]);
+
+        $response->assertRedirect(route('student.profile'));
+        $this->assertDatabaseHas('user_profiles', [
+            'id' => $profile->id,
+            'p1_gastric_history' => 'Ya',
+            'p2_smoking' => 'Kadang',
+            'p3_nsaid_usage' => 'Rutin',
+            'p5_ulcer_history' => 'Tidak tahu',
+            'p6_corticosteroid_usage' => 'Kadang',
+            'p7_alcohol_usage' => 'Rutin',
+        ]);
+
+        $updatedProfile = $profile->fresh();
+        $this->assertTrue($updatedProfile->consent_at->greaterThan($consentAt));
+        $this->assertSame(
+            $clinicalConsentAt->format('Y-m-d H:i:s'),
+            $updatedProfile->consent_clinical_at->format('Y-m-d H:i:s')
+        );
+    }
+
+    public function test_invalid_profile_update_does_not_change_saved_risk_factors(): void
+    {
+        $student = User::factory()->create([
+            'role' => 'student',
+            'verification_status' => 'verified',
+        ]);
+        $profile = UserProfile::create([
+            'user_id' => $student->id,
+            'p1_gastric_history' => 'Tidak',
+            'p2_smoking' => 'Tidak',
+            'p3_nsaid_usage' => 'Tidak',
+            'p5_ulcer_history' => 'Tidak',
+            'p6_corticosteroid_usage' => 'Tidak',
+            'p7_alcohol_usage' => 'Tidak',
+            'consent_at' => now(),
+        ]);
+
+        $response = $this->actingAs($student)->put(route('student.profile.update'), [
+            'p1_gastric_history' => 'Ya',
+            'p2_smoking' => 'Kadang',
+            'p3_nsaid_usage' => 'Rutin',
+            'p5_ulcer_history' => 'Tidak tahu',
+            'p7_alcohol_usage' => 'Rutin',
+        ]);
+
+        $response->assertSessionHasErrors([
+            'p6_corticosteroid_usage' => 'Pilih pemakaian kortikosteroid.',
+            'consent' => 'Persetujuan pemrosesan data kesehatan wajib dicentang.',
+        ]);
+        $this->assertDatabaseHas('user_profiles', [
+            'id' => $profile->id,
+            'p1_gastric_history' => 'Tidak',
+            'p6_corticosteroid_usage' => 'Tidak',
+        ]);
+    }
+
+    public function test_clinical_profile_fields_are_encrypted_and_decrypted(): void
+    {
+        $user = User::factory()->create();
+        $clinicalProfile = ['asma', 'diabetes'];
+
+        $profile = UserProfile::create([
+            'user_id' => $user->id,
+            'c4_comorbidities' => $clinicalProfile,
+        ]);
+
+        $storedValue = DB::table('user_profiles')
+            ->where('id', $profile->id)
+            ->value('c4_comorbidities');
+
+        $this->assertNotSame(json_encode($clinicalProfile), $storedValue);
+        $this->assertSame($clinicalProfile, $profile->fresh()->c4_comorbidities);
+    }
+
+    public function test_student_can_save_encrypted_clinical_profile_with_separate_consent(): void
+    {
+        $student = User::factory()->create([
+            'role' => 'student',
+            'verification_status' => 'verified',
+        ]);
+        $consentAt = now()->subDays(3);
+        $profile = UserProfile::create([
+            'user_id' => $student->id,
+            'p1_gastric_history' => 'Tidak',
+            'p2_smoking' => 'Tidak',
+            'p3_nsaid_usage' => 'Tidak',
+            'p5_ulcer_history' => 'Tidak',
+            'p6_corticosteroid_usage' => 'Tidak',
+            'p7_alcohol_usage' => 'Tidak',
+            'consent_at' => $consentAt,
+        ]);
+
+        $response = $this->actingAs($student)->put(route('student.profile.clinical.update'), [
+            'height_cm' => '168',
+            'weight_kg' => '63',
+            'c2_h_pylori_history' => 'positif',
+            'c3_family_cancer_history' => 'Tidak tahu',
+            'c4_comorbidities' => ['asma', 'diabetes'],
+            'c5_pregnancy_possibility' => 'Tidak tahu',
+            'c6_allergy_status' => 'Ya',
+            'c6_allergy_details' => 'Penisilin: ruam',
+            'c7_other_medications' => ['ssri', 'lainnya'],
+            'c7_medication_details' => 'Suplemen vitamin',
+            'c8_pain_medications' => ['ibuprofen'],
+            'c9_otc_acid_suppressants' => ['ppi'],
+            'clinical_consent' => '1',
+        ]);
+
+        $response->assertRedirect(route('student.profile'));
+
+        $updatedProfile = $profile->fresh();
+        $this->assertSame(['height_cm' => '168', 'weight_kg' => '63'], $updatedProfile->c1_height_weight);
+        $this->assertSame(['history' => 'positif'], $updatedProfile->c2_h_pylori_history);
+        $this->assertSame(['asma', 'diabetes'], $updatedProfile->c4_comorbidities);
+        $this->assertSame(['possibility' => 'Tidak tahu'], $updatedProfile->c5_pregnancy_possibility);
+        $this->assertSame(
+            ['status' => 'Ya', 'details' => 'Penisilin: ruam'],
+            $updatedProfile->c6_medication_allergies
+        );
+        $this->assertSame(['medications' => ['ssri', 'lainnya'], 'details' => 'Suplemen vitamin'], $updatedProfile->c7_other_medications);
+        $this->assertSame(['ibuprofen'], $updatedProfile->c8_pain_medications);
+        $this->assertSame(['ppi'], $updatedProfile->c9_otc_acid_suppressants);
+        $this->assertTrue($updatedProfile->consent_clinical_at->isToday());
+        $this->assertSame($consentAt->format('Y-m-d H:i:s'), $updatedProfile->consent_at->format('Y-m-d H:i:s'));
+        $this->assertSame('Tidak', $updatedProfile->p1_gastric_history);
+
+        $storedProfile = DB::table('user_profiles')->where('id', $profile->id)->first();
+        $this->assertNotSame(json_encode(['possibility' => 'Tidak tahu']), $storedProfile->c5_pregnancy_possibility);
+        $this->assertNotSame(json_encode(['status' => 'Ya', 'details' => 'Penisilin: ruam']), $storedProfile->c6_medication_allergies);
+    }
+
+    public function test_clinical_profile_requires_consent_and_complete_related_values(): void
+    {
+        $student = User::factory()->create([
+            'role' => 'student',
+            'verification_status' => 'verified',
+        ]);
+        $profile = UserProfile::create(['user_id' => $student->id]);
+
+        $response = $this->actingAs($student)->put(route('student.profile.clinical.update'), [
+            'height_cm' => '168',
+            'c6_allergy_status' => 'Ya',
+            'clinical_consent' => '1',
+        ]);
+
+        $response->assertSessionHasErrors(['height_cm', 'c6_allergy_details']);
+        $this->assertNull($profile->fresh()->consent_clinical_at);
+        $this->assertNull($profile->fresh()->c1_height_weight);
+        $this->assertNull($profile->fresh()->c6_medication_allergies);
+
+        $response = $this->actingAs($student)->put(route('student.profile.clinical.update'), [
+            'c5_pregnancy_possibility' => 'Ya',
+        ]);
+
+        $response->assertSessionHasErrors(['clinical_consent']);
+        $this->assertNull($profile->fresh()->c5_pregnancy_possibility);
+        $this->assertNull($profile->fresh()->consent_clinical_at);
     }
 
     public function test_rbac_middleware_restricts_unauthorized_roles(): void

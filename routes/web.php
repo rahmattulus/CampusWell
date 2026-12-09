@@ -2,8 +2,11 @@
 
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Auth\RegisterController;
+use App\Http\Controllers\Doctor\SafetyContextController;
 use App\Http\Controllers\Student\DashboardController as StudentDashboardController;
 use App\Http\Controllers\Student\HabitController as StudentHabitController;
+use App\Http\Controllers\Student\ProfileController as StudentProfileController;
+use App\Services\CdsEvaluatorService;
 use Illuminate\Support\Facades\Route;
 
 // Redirect root to login
@@ -37,6 +40,10 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/habit-logs', [StudentHabitController::class, 'store'])->name('habit-logs.store');
         Route::post('/alerts/dismiss', [StudentHabitController::class, 'dismissAlert'])->name('alerts.dismiss');
 
+        Route::get('/help', function (CdsEvaluatorService $evaluator) {
+            return view('student.help', ['safetyTexts' => $evaluator->safetyTexts()]);
+        })->name('help');
+
         Route::get('/history', function () {
             return view('student.history');
         })->name('history');
@@ -45,9 +52,10 @@ Route::middleware(['auth'])->group(function () {
             return view('student.consultation');
         })->name('consultation');
 
-        Route::get('/profile', function () {
-            return view('student.profile');
-        })->name('profile');
+        Route::get('/profile', [StudentProfileController::class, 'edit'])->name('profile');
+        Route::put('/profile', [StudentProfileController::class, 'update'])->name('profile.update');
+        Route::put('/profile/clinical', [StudentProfileController::class, 'updateClinical'])
+            ->name('profile.clinical.update');
     });
 
     // Doctor Routes (Protected by role:doctor)
@@ -60,9 +68,10 @@ Route::middleware(['auth'])->group(function () {
             return view('doctor.requests');
         })->name('requests');
 
-        Route::get('/consultation', function () {
-            return view('doctor.consultation');
-        })->name('consultation');
+        Route::get('/consultation', [SafetyContextController::class, 'index'])->name('consultation');
+        Route::get('/consultation/{ticket}', [SafetyContextController::class, 'show'])
+            ->whereNumber('ticket')
+            ->name('consultation.show');
 
         Route::get('/patients', function () {
             return view('doctor.patients');
