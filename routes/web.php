@@ -3,8 +3,10 @@
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\Doctor\SafetyContextController;
+use App\Http\Controllers\Student\ConsultationController as StudentConsultationController;
 use App\Http\Controllers\Student\DashboardController as StudentDashboardController;
 use App\Http\Controllers\Student\HabitController as StudentHabitController;
+use App\Http\Controllers\Student\HistoryController as StudentHistoryController;
 use App\Http\Controllers\Student\ProfileController as StudentProfileController;
 use App\Services\CdsEvaluatorService;
 use Illuminate\Support\Facades\Route;
@@ -44,18 +46,41 @@ Route::middleware(['auth'])->group(function () {
             return view('student.help', ['safetyTexts' => $evaluator->safetyTexts()]);
         })->name('help');
 
-        Route::get('/history', function () {
-            return view('student.history');
-        })->name('history');
+        Route::get('/history', [StudentHistoryController::class, 'index'])->name('history');
+        Route::get('/history/{habitLog}', [StudentHistoryController::class, 'show'])
+            ->whereNumber('habitLog')
+            ->name('history.show');
 
-        Route::get('/consultation', function () {
-            return view('student.consultation');
-        })->name('consultation');
+        Route::get('/consultation', [StudentConsultationController::class, 'index'])->name('consultation');
+        Route::post('/consultations', [StudentConsultationController::class, 'store'])->name('consultations.store');
+        Route::get('/consultations/{ticket}/waiting', [StudentConsultationController::class, 'waiting'])
+            ->whereNumber('ticket')
+            ->name('consultations.waiting');
+        Route::get('/consultations/{ticket}/status', [StudentConsultationController::class, 'statusJson'])
+            ->whereNumber('ticket')
+            ->name('consultations.status');
+        Route::get('/consultations/{ticket}', [StudentConsultationController::class, 'show'])
+            ->whereNumber('ticket')
+            ->name('consultations.show');
+        Route::get('/consultations/{ticket}/messages', [StudentConsultationController::class, 'messagesJson'])
+            ->whereNumber('ticket')
+            ->name('consultations.messages');
+        Route::post('/consultations/{ticket}/messages', [StudentConsultationController::class, 'sendMessage'])
+            ->whereNumber('ticket')
+            ->name('consultations.messages.store');
+        Route::get('/consultation-history', [StudentConsultationController::class, 'history'])
+            ->name('consultations.history');
+
+        Route::get('/notifications', [StudentConsultationController::class, 'notifications'])->name('notifications');
+        Route::post('/notifications/read', [StudentConsultationController::class, 'markNotificationsRead'])
+            ->name('notifications.read');
 
         Route::get('/profile', [StudentProfileController::class, 'edit'])->name('profile');
         Route::put('/profile', [StudentProfileController::class, 'update'])->name('profile.update');
         Route::put('/profile/clinical', [StudentProfileController::class, 'updateClinical'])
             ->name('profile.clinical.update');
+        Route::put('/profile/password', [StudentProfileController::class, 'updatePassword'])
+            ->name('profile.password.update');
     });
 
     // Doctor Routes (Protected by role:doctor)

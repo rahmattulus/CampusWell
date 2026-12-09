@@ -1,7 +1,9 @@
 import Alpine from 'alpinejs';
+import Chart from 'chart.js/auto';
 import { createIcons, icons } from 'lucide';
 
 window.Alpine = Alpine;
+window.Chart = Chart;
 Alpine.start();
 
 window.initIcons = () => {
@@ -9,7 +11,7 @@ window.initIcons = () => {
         icons,
         attrs: {
             'stroke-width': 1.75,
-        }
+        },
     });
 };
 
