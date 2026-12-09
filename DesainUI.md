@@ -4,7 +4,8 @@ Panduan desain antarmuka untuk platform CampusWell (Habit Tracker + CDSS + Telem
 - **Stack frontend:** Laravel Blade + Tailwind CSS (Alpine.js untuk interaksi ringan, Livewire opsional untuk chat)
 - **Mode tampilan:** Light mode saja (MVP)
 - **Bahasa antarmuka:** Indonesia
-- **Status dokumen:** v1.1 (revisi: tampilan mahasiswa responsif penuh di semua ukuran layar, tidak lagi hanya mobile). Field parameter CDS mengikuti Spesifikasi CDS v1; akan disesuaikan setelah CDS v2.1 final dan validasi ahli.
+- **Status dokumen:** v2.0 (penyelarasan antarmuka dengan Spesifikasi CDS v2.2, final 9 Desember 2026).
+- **Acuan normatif:** Spesifikasi CDS v2.2; SRS v0.2 untuk prioritas dan alur sistem. Hasil CDS adalah skrining awal, bukan diagnosis.
 
 ---
 
@@ -18,6 +19,8 @@ Panduan desain antarmuka untuk platform CampusWell (Habit Tracker + CDSS + Telem
 6. **Status tidak hanya warna.** Setiap status memakai warna + ikon + teks agar tetap terbaca (aksesibilitas).
 7. **Skrining, bukan diagnosis.** Setiap hasil CDS memuat disclaimer klinis yang konsisten.
 8. **Responsif di semua layar (mahasiswa).** Satu basis kode, tiga pola layout (ringkas, menengah, luas). Fungsi dan isi sama di semua ukuran; yang berubah hanya tata letak dan bentuk navigasi. Tidak ada fitur yang hanya tersedia di ponsel.
+9. **Gangguan sesuai tingkat kebutuhan.** `NORMAL` memakai toast, `PERHATIAN_MANDIRI` memakai kartu ringkas, dan `PERLU_PERHATIAN` memakai modal hanya saat masuk atau memburuk; keadaan berlanjut menjadi banner.
+10. **Keselamatan terpisah dari skor.** Tanda bahaya memakai layar keselamatan khusus dan tidak boleh tertutup oleh snooze, konsultasi, atau kebijakan alert biasa.
 
 ---
 
@@ -164,13 +167,15 @@ Implementasi sebagai Blade anonymous component (`resources/views/components/...`
 | **Segmented / angka** | Baris tombol sama lebar (0–5, 1–5); yang aktif hitam, teks putih. |
 | **Chip pilihan ganda** | Pil `h-10 px-4`; aktif `bg-ink text-white`; tidak aktif `bg-surface border-line`. |
 | **Badge status CDS** | Pil kecil sesuai tabel status (warna + ikon + teks). |
-| **Alert banner** | Kartu dengan strip kiri 4 px sesuai status, ikon, judul tebal, penjelasan 1–2 kalimat, tombol aksi. |
+| **Alert banner** | Kartu dengan strip kiri 4 px sesuai status, ikon, judul tebal, penjelasan 1–2 kalimat, tombol aksi. Alert `PERLU_PERHATIAN` yang berlanjut tetap tampil di Beranda tanpa membuka modal ulang. |
 | **Tabel (dokter/admin)** | Header `caption` huruf besar kecil abu, baris tinggi 48 px, hover `surface-soft`, kolom aksi rata kanan. |
 | **Navigasi mahasiswa** (`x-student-nav`) | Tiga bentuk dari satu daftar menu. **Ringkas:** bottom nav `bg-lavender rounded-full` melayang 12 px dari tepi bawah (lebar `calc(100% - 24px)`, maks 480 px, terpusat); item aktif = lingkaran hitam, ikon putih. **Menengah:** rail ikon kiri 72 px, putih, tooltip label, item aktif lingkaran hitam. **Luas:** sidebar 248 px, putih: logo, 4 item ikon + label (aktif `bg-ink text-white rounded-full`), kartu profil mini di bawah. Rail dan sidebar `sticky`, tinggi layar penuh. |
 | **Sidebar (dokter/admin)** | Lebar 248 px, putih, item aktif `bg-ink text-white rounded-control`; menciut 72 px (ikon) di bawah `xl`. |
 | **Bubble chat** | Mahasiswa: `bg-ink text-white` kanan; dokter: `bg-surface-soft` kiri; radius 20, ekor 6 px; stempel waktu `caption`. Lebar maks bubble 80% (ringkas) / 65% dan maks 560 px (≥ `lg`). |
-| **Modal / bottom sheet** (`x-modal`) | Ringkas (< `md`): bottom sheet dengan handle; ≥ `md`: modal tengah 440–480 px; ponsel landscape (tinggi < 500 px): hampir penuh layar; latar gelap 40%. Header dan footer menempel, isi bergulir, focus trap, `Esc` menutup (kecuali varian yang ditandai wajib dipilih). Dipakai untuk M-04 (form tracker) dan M-05 (hasil CDS); dua modal tidak tampil bersamaan, M-04 menutup lalu M-05 terbuka. |
-| **Toast** | Kanan atas (≥ `md`) / atas tengah (< `md`), 4 detik, ikon + teks. |
+| **Modal / bottom sheet** (`x-modal`) | Ringkas (< `md`): bottom sheet dengan handle; ≥ `md`: modal tengah 440–480 px; ponsel landscape (tinggi < 500 px): hampir penuh layar; latar gelap 40%. Header dan footer menempel, isi bergulir, focus trap. Dipakai untuk M-04 (form tracker) dan alert `PERLU_PERHATIAN` yang masuk atau memburuk. Tidak dipakai untuk `NORMAL`, `PERHATIAN_MANDIRI`, atau tanda bahaya. |
+| **Kartu Perhatian Mandiri** | Bottom sheet kecil setelah simpan dan kartu saran di Beranda; tanpa alarm, push, atau ajakan konsultasi yang menekan. |
+| **Layar keselamatan** | Tampilan penuh tersendiri, bukan modal atau chat. Memuat urgensi, arahan tindakan langsung, nomor fasilitas dari konfigurasi, dan banner keselamatan di Beranda selama tanda menetap. |
+| **Toast** | Kanan atas (≥ `md`) / atas tengah (< `md`), ± 3 detik, ikon + teks. Untuk konfirmasi `NORMAL` dan pesan singkat; menghilang sendiri. |
 | **Skeleton / empty / error** | Setiap daftar dan grafik punya tiga keadaan: memuat (skeleton abu), kosong (ilustrasi ikon + teks + aksi), gagal (pesan + "Coba lagi"). |
 | **Form field** | Label di atas, tinggi 48 px, radius 12, border `line`, fokus ring 2 px `ink`; pesan galat merah di bawah field. |
 | **Grid halaman** (`x-page-grid`) | `grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4 lg:grid-cols-12 lg:gap-6`; anak memakai `lg:col-span-*`. Dipakai semua halaman mahasiswa. |
@@ -210,22 +215,27 @@ Tampilan mahasiswa dirancang untuk semua ukuran layar. Fungsi, urutan informasi,
 
 #### M-02 · Registrasi
 - Langkah 1: nama, NIM, email kampus, kata sandi (indikator kekuatan).
-- Langkah 2: **Profil kesehatan dasar / faktor risiko** (wajib diisi; daftar field final menunggu CDS v2.1).
+- Langkah 2: **Profil faktor risiko wajib** dengan consent pemrosesan data kesehatan:
+  - P1 riwayat maag/GERD yang didiagnosis dokter (Ya / Tidak / Tidak tahu).
+  - P2 merokok, P3 pemakaian rutin NSAID, P6 kortikosteroid, dan P7 alkohol (Tidak / Kadang / Rutin).
+  - P5 pernah tukak lambung, perdarahan lambung, atau endoskopi (Ya / Tidak / Tidak tahu).
+- Profil klinis lengkap C1–C9 bersifat opsional, memiliki consent terpisah, tidak masuk skor, dan tidak digabung ke langkah wajib registrasi.
 - Indikator langkah di atas (2 titik). Setelah selesai: layar "Menunggu verifikasi admin".
 - **Responsif:** pola sama dengan M-01. Pada ≥ `lg`, field profil kesehatan (langkah 2) disusun 2 kolom.
 
 #### M-03 · Beranda ("Kesehatanmu hari ini")
 Urutan kartu dari atas:
-1. **Kartu Kesejahteraan** (`sage`): status CDS terbaru sebagai badge, angka besar ringkasan (mis. jam tidur semalam), mini-grafik 7 hari, perubahan mingguan.
+1. **Kartu Kesejahteraan** (`sage`): status CDS terbaru sebagai badge, angka besar ringkasan (mis. jam tidur semalam), mini-grafik 7 hari, perubahan mingguan. Tampilkan sebagai skrining, bukan diagnosis.
 2. **Tiga kartu mini** (`sage` terang): Tidur, Makan (kali/hari), Stres hari ini.
 3. **Kartu "Log hari ini"** (`butter`): bila belum diisi → tombol primer "Isi sekarang" (membuka modal M-04); bila sudah → centang + jam pengisian.
-4. **Alert aktif** (bila ada): banner Perlu Perhatian/Perhatian Mandiri dengan aksi "Konsultasi Dokter".
-5. **Kartu Konsultasi** (`lavender`): sesi aktif/terakhir atau "Lihat dokter tersedia".
+4. **Alert aktif** (bila ada): banner tetap untuk `PERLU_PERHATIAN` yang berlanjut dan kartu saran `PERHATIAN_MANDIRI`. Tanda bahaya yang masih aktif menampilkan banner keselamatan terpisah.
+5. **Kartu check-in mingguan** bila sudah jatuh tempo; tidak memblokir pengisian log dan tidak berupa modal.
+6. **Kartu Konsultasi** (`lavender`): sesi aktif/terakhir atau "Lihat dokter tersedia".
 - Keadaan kosong (pengguna baru): ilustrasi sederhana + "Mulai catat kebiasaanmu hari ini".
 - **Responsif:**
-  - **Ringkas:** urutan 1–5 di atas, tersusun 1 kolom.
-  - **Menengah (2 kolom):** Alert aktif (bila ada) naik ke puncak dengan lebar penuh; Kartu Kesejahteraan lebar penuh; tiga kartu mini 3 kolom; "Log hari ini" dan Konsultasi masing-masing 1 kolom.
-  - **Luas (12 kolom):** kolom kiri (8): Kartu Kesejahteraan dengan grafik 7 hari lebih besar (label sumbu tampil) dan tiga kartu mini. Kolom kanan (4): Alert aktif, "Log hari ini", Kartu Konsultasi. Tombol "+ Isi log hari ini" di header.
+  - **Ringkas:** urutan 1–6 di atas, tersusun 1 kolom.
+  - **Menengah (2 kolom):** alert aktif dan check-in (bila jatuh tempo) naik ke puncak dengan lebar penuh; Kartu Kesejahteraan lebar penuh; tiga kartu mini 3 kolom; "Log hari ini" dan Konsultasi masing-masing 1 kolom.
+  - **Luas (12 kolom):** kolom kiri (8): Kartu Kesejahteraan dengan grafik 7 hari lebih besar (label sumbu tampil) dan tiga kartu mini. Kolom kanan (4): alert aktif, check-in bila jatuh tempo, "Log hari ini", dan Kartu Konsultasi. Tombol "+ Isi log hari ini" di header.
 
 #### M-04 · Modal Form Habit Tracker
 Form tampil sebagai **modal di atas Beranda**, bukan halaman terpisah.
@@ -238,65 +248,97 @@ Form tampil sebagai **modal di atas Beranda**, bukan halaman terpisah.
 - Fokus berpindah ke modal saat dibuka dan dikunci di dalamnya (focus trap); fokus kembali ke tombol pemicu saat ditutup. Latar halaman tidak dapat digulir selama modal terbuka.
 - Bila log hari ini sudah ada, tombol pemicu berubah menjadi "Ubah log hari ini" dan modal terbuka dengan nilai tersimpan.
 
-**Isi form** (≈ 30–45 detik pengisian)
+**Isi form harian** (target ≤ 60 detik pada hari tanpa keluhan)
 
 | Urutan | Field (kode) | Kontrol UI | Catatan |
 | :--- | :--- | :--- | :--- |
-| 1 | Durasi tidur (`PARAM_SLEEP_HOURS`) | Slider 0–12 jam, langkah 0,5; nilai besar di kanan | Streak kurang tidur dihitung otomatis dan ditampilkan sebagai keterangan ("Hari ke-3 kurang tidur") |
-| 2 | Frekuensi makan (`PARAM_MEAL_FREQ`) | Segmented 0–5+ | |
-| 3 | Kategori makanan (`PARAM_FOOD_CATEGORY`) | Chip multi-pilih: Netral, Pedas, Asam, Manis, Kafein tinggi | "Netral" menghapus pilihan lain |
-| 4 | Jarak makan–tidur (`PARAM_LATE_EATING`) | Slider 0–6+ jam | Label: 0 = langsung tidur |
-| 5 | Tingkat stres (`PARAM_STRESS_LEVEL`) | Segmented 1–5 dengan label ujung "Santai"–"Sangat stres" | |
+| 1 | Durasi tidur (D1) | Slider/angka 0–24 jam, langkah 0,5; nilai besar di kanan | Streak kurang tidur dihitung otomatis. |
+| 2 | Frekuensi makan (D2) | Segmented 0–5; 5 berarti 5 kali atau lebih | |
+| 3 | Kategori makanan/minuman (D3) | Chip multi-pilih: Pedas, Asam, Berlemak/Gorengan, Santan, Mi Instan, Bersoda, Cokelat, Alkohol, High-Caffeine, Manis, Netral | Netral eksklusif. Beri keterangan bahwa kategori non-pemicu tetap dicatat sebagai konteks. |
+| 4 | Jarak makan terakhir ke tidur (D4) | Pilihan 0–6 jam atau "Tidak makan malam" | 6 berarti 6 jam atau lebih; tidak makan malam disimpan sebagai `null`. |
+| 5 | Tingkat stres (D5) | Segmented 1–5 dengan deskripsi | 1 Tenang; 2 Ringan; 3 Cukup menekan tetapi terkendali; 4 Berat, mulai mengganggu tidur/makan/fokus; 5 Kewalahan, sulit fokus atau tidur. |
+| 6 | Keluhan hari ini (D6) | Chip multi-pilih: perih, heartburn, regurgitasi, cepat kenyang, mual, kembung, lelah berat, sulit konsentrasi/mengantuk berlebihan, tidak ada | Tidak ada adalah nilai awal dan eksklusif. Chip lambung membuka cabang B1/B2; chip lelah/konsentrasi tidak membuka cabang lambung. |
+| 7 | Kesegaran saat bangun (D7) | Segmented 1–5 | 1 Sangat tidak segar hingga 5 Sangat segar. |
+| 8 | Catatan hari ini (D8) | Chip multi-pilih, bawaan kosong | Sarapan terlewat, puasa, porsi besar, rebahan/tidur ≤ 3 jam setelah makan, merokok/vape, NSAID (ibuprofen, asam mefenamat, diklofenak, aspirin). |
 
-- Setiap field memiliki label + nilai terkini; kelompok diberi blok pastel berbeda (tidur `sage`, makan `lavender`, stres `butter`).
-- Validasi: semua field wajib, tanpa pre-fill agar tidak terisi asal. Field yang belum diisi diberi tanda dan modal menggulir ke field pertama yang kosong saat tombol ditekan.
-- Saat menyimpan: tombol menampilkan keadaan memuat (nonaktif + spinner kecil), lalu modal ini **menutup dan modal hasil (M-05) langsung terbuka**.
+- Setiap field memiliki label + nilai; kelompok diberi blok pastel berbeda (tidur `sage`, makan `lavender`, stres `butter`). Hari tanpa keluhan tetap sederhana: D6 bernilai tidak ada dan D8 kosong.
+- Streak tidur, hitungan hari dalam jendela, dan tren dihitung otomatis; tampilkan sebagai keterangan, bukan input tambahan.
+- Validasi rentang di sisi server dan tampilkan pesan jelas pada field terkait. Saat membuat log baru, gunakan default yang ditentukan (D6 tidak ada, D8 kosong); saat mengubah log hari ini, pulihkan nilai tersimpan.
+- Saat menyimpan: tombol menampilkan keadaan memuat (nonaktif + spinner kecil). Setelah berhasil, tutup M-04 lalu tampilkan hasil sesuai level di M-05; jangan selalu membuka modal hasil.
 - Galat simpan/jaringan: toast "Gagal menyimpan, coba lagi" di dalam modal; isian tidak hilang.
 
-#### M-05 · Modal Hasil Evaluasi CDS
-Muncul **otomatis** begitu form M-04 berhasil disimpan, sebagai modal kedua (bottom sheet dengan tinggi menyesuaikan isi di layar ringkas (< `md`); modal tengah 440 px mulai `md`). Tidak ada halaman hasil terpisah.
+**Cabang keluhan lambung (B1/B2)**
+Tampilkan setelah D6 memilih `perih`, `heartburn`, `regurgitasi`, `cepat_kenyang`, `mual`, atau `kembung`.
+
+- **B1.1 Keparahan** wajib, skala 1–5; berpengaruh pada skor.
+- **B1.2 Durasi** wajib sekali pada awal episode: < 1 minggu, 1–2 minggu, 2–4 minggu, 1–3 bulan, > 3 bulan.
+- Detail konteks: lokasi, waktu muncul, muntah (tidak / 1 kali / berulang), nafsu makan, BAB, batuk malam/suara serak/rasa mengganjal, dan penanda infeksi akut (`gejala_baru`, `kontak_sakit`, `tempat_baru`).
+- Episode berlanjut bila jeda chip lambung paling lama 1 hari. Pada hari berikutnya dalam episode, tanyakan hanya keparahan, muntah, dan tanda bahaya. Tanyakan detail penuh kembali bila keparahan naik ≥ 2 tingkat atau setiap 7 hari. Jangan mengisi otomatis jawaban detail sebelumnya; nilai terakhir tetap tersedia sebagai konteks dokter.
+- **B2 Tanda bahaya:** checklist dengan nilai awal "Tidak ada": BAB hitam/berdarah; muntah darah/ampas kopi; nyeri dada dengan sesak, keringat dingin, atau menjalar ke lengan/rahang; nyeri perut hebat mendadak; sulit/nyeri menelan; berat badan turun tanpa sebab; demam, kulit/mata kuning, atau diare berat. Muntah berulang diturunkan dari B1, bukan pilihan duplikat.
+
+#### M-05 · Hasil Evaluasi dan Alert CDS
+Tampilan ditentukan oleh level dan state `AlertPolicyService`, bukan oleh skor saja. Skor dan alasan ditampilkan dengan bahasa sederhana, tanpa menyebut hasil sebagai diagnosis.
 
 | Varian | Tampilan | Aksi |
 | :--- | :--- | :--- |
-| **Normal** | Ikon centang di lingkaran `sage`, judul "Kebiasaanmu hari ini baik", pesan edukasi ringan 1–2 kalimat | Primer "Selesai"; sekunder "Lihat grafik" (menutup modal, menuju Riwayat) |
-| **Perhatian Mandiri** | Ikon info di lingkaran `butter`, judul jenis perhatian, 2–3 poin saran spesifik (higiene tidur / nutrisi), tanpa mendorong konsultasi | Primer "Selesai"; sekunder "Lihat grafik" |
-| **Perlu Perhatian** | Ikon peringatan di lingkaran `status-risk-bg`, judul jenis risiko (mis. "Risiko Kelelahan Ekstrem & Burnout"), 1–2 kalimat alasan bahasa awam, disclaimer klinis | Primer **"Rekomendasi Konsultasi Dokter"** (menutup modal, menuju M-07 dengan alert terlampir); sekunder "Nanti saja" |
+| **Normal** | Toast ± 3 detik: konfirmasi singkat dan satu kalimat edukasi; grafik diperbarui | Hilang otomatis; pengguna tetap di Beranda. |
+| **Perhatian Mandiri** | Kartu ringkas/bottom sheet kecil setelah simpan, ikon info, 1–2 alasan dan saran praktis | Tombol "Selesai" atau tutup. Kartu saran Beranda maksimal satu per hari; saran sama tidak diulang selama 7 hari. |
+| **Perlu Perhatian — masuk/memburuk** | Modal penuh dengan tipe risiko, skor, alasan, disclaimer, tombol konsultasi | "Rekomendasi Konsultasi Dokter" menuju M-07 dengan konteks alert; "Nanti" atau tutup eksplisit menunda modal sesuai kebijakan snooze. |
+| **Perlu Perhatian — berlanjut** | Banner tetap di Beranda dan kartu hasil; tidak membuka modal ulang | Tombol konsultasi dapat digunakan kapan saja. |
 
-- Semua varian menampilkan disclaimer klinis di bagian bawah modal.
-- **Perlu Perhatian tidak dapat ditutup dengan mengetuk latar atau `Esc`;** pengguna harus memilih salah satu tombol agar peringatan tidak terlewat. Varian lain boleh ditutup dengan X, latar, atau `Esc`.
-- Bila dua alert terpicu sekaligus, keduanya bertumpuk dalam satu modal (isi bergulir) dengan **satu** tombol konsultasi yang melampirkan kedua jenis alert.
-- Menutup modal (termasuk "Nanti saja") mengembalikan pengguna ke Beranda yang sudah diperbarui. **Alert Perlu Perhatian tetap tampil sebagai banner di Beranda** (M-03), sehingga pengguna tetap bisa berkonsultasi nanti.
-- Tombol back browser/ponsel menutup modal, bukan meninggalkan halaman.
-- Nada bahasa: tenang, tidak menakut-nakuti, tanpa istilah diagnosis ("indikasi risiko", bukan "kamu menderita").
+- Maksimal satu modal alert per hari. Bila kelelahan dan lambung sama-sama perlu perhatian, gabungkan alasan dalam satu modal dengan satu aksi konsultasi.
+- Modal hanya muncul saat tipe alert masuk `PERLU_PERHATIAN` atau memburuk (skor naik ≥ 2); status aktif tanpa memburuk tetap sebagai banner. Pulih setelah 3 hari terisi berturut-turut di bawah ambang.
+- Penolakan/penutupan tanpa aksi menunda modal 3 hari; penolakan kedua dalam episode yang sama menunda 7 hari. Tiket aktif dan 7 hari setelah ditutup menekan modal terkait, tetapi tidak menekan tanda bahaya.
+- Semua tampilan hasil menyertakan disclaimer klinis. Nada tenang dan tidak memakai istilah diagnosis.
+
+#### S-01 · Layar Keselamatan (keadaan khusus)
+- Dibuka hanya saat lapisan keselamatan terpicu; **layar penuh tersendiri**, bukan modal alert dan bukan jalur chat.
+- `URGENT`: arahan segera ke IGD/fasilitas kesehatan terdekat dan jangan menunggu balasan chat.
+- `SEGERA`: arahan periksa langsung ke klinik kampus/dokter hari ini atau besok; chat hanya sebagai pelengkap.
+- Teks, nomor klinik, dan nomor darurat berasal dari konfigurasi. Tanda bahaya melewati snooze, tiket aktif, dan penekanan alert.
+- Layar ditampilkan sekali per tanggal untuk himpunan tanda yang sama; tanda baru dapat memicu tampilan kembali. Selama tanda menetap, tampilkan banner keselamatan di Beranda.
+
+#### HLP-01 · Bantuan Keselamatan
+- Halaman statis "Kapan harus segera ke IGD", mudah ditemukan dari Beranda, form, dan hasil evaluasi.
+- Jelaskan kapan mencari pertolongan langsung; tidak bergantung pada apakah cabang keluhan muncul dan tidak memakai modal.
 
 #### M-06 · Riwayat dan Grafik
 - Tab segmented **Hari · Minggu · Bulan** (seperti referensi).
-- Kartu `sky` berisi grafik garis tren (tidur) dengan titik terpilih; kartu `lavender` untuk pola makan (bar frekuensi); rentang harian dan rata-rata di kartu kecil.
+- Grafik 7 hari menampilkan tidur, frekuensi makan, stres, dan kesegaran; kartu `sky` untuk tidur/kesegaran dan kartu `lavender` untuk pola makan. Tampilkan rentang harian dan rata-rata di kartu kecil.
 - Daftar log harian di bawah, tiap baris: tanggal, ringkasan, badge status. Ketuk → detail log.
 - Kalimat ringkasan otomatis ("Tidurmu rata-rata 5j 40m minggu ini").
 - **Responsif:** ringkas = kartu grafik bertumpuk, daftar log berupa baris kartu. Menengah = kartu grafik tidur dan pola makan berdampingan (2 kolom), daftar log di bawahnya; detail log terbuka di drawer kanan. Luas = grafik berdampingan di atas, daftar log berbentuk tabel (tanggal, tidur, makan, stres, status) di bawah, detail log di drawer kanan. Tinggi grafik 160 / 200 / 240 px.
+- Riwayat hari lampau hanya-baca; log yang dapat diubah hanya log hari ini.
+
+#### M-14 · Check-in Mingguan
+- Kartu di Beranda muncul bila sudah ≥ 7 hari sejak check-in terakhir; dapat ditunda 3 hari, tidak memblokir, dan tidak pernah berupa modal.
+- K1 menanyakan hari keluhan mengganggu tidur/kuliah/aktivitas (0, 1–2, atau ≥ 3 hari) bila ada keluhan pada minggu itu. K2 menanyakan pemakaian obat maag bebas (tidak/kadang/rutin); K3 menanyakan apakah keluhan membaik bila memakai.
+- K4 PHQ-2 dan K5 GAD-2 masing-masing dua butir. Tampilkan sebagai skrining, bukan diagnosis; skor ≥ 3 menampilkan kartu arahan ke layanan konseling kampus, tidak mengubah level CDS. Jangan aktifkan rujukan sebelum layanan konseling nyata tersedia.
+- Check-in tidak menanyakan ulang jumlah hari berkeluhan; sistem menurunkannya dari log harian.
+- Berat badan bulanan bersifat opsional (fitur P2/pasca-demo), tanpa target, pujian penurunan, atau kategori IMT. Penurunan yang memenuhi ambang RF-05 pada konfigurasi keselamatan memicu jalur tanda bahaya.
 
 #### M-07 · Daftar Dokter
 - Daftar kartu dokter: foto/inisial, nama, spesialisasi/bagian, jadwal praktik, titik status Online/Offline.
-- Dokter online di atas; dokter offline dinonaktifkan dengan keterangan jadwal berikutnya.
+- Dokter online ditampilkan lebih dahulu. Dokter offline tetap dapat menerima permintaan asinkron; tampilkan jadwal praktik berikutnya dan keterangan bahwa balasan menyusul.
 - Bila datang dari alert CDS: banner di atas "Ringkasan habit & alert akan dikirim ke dokter".
-- Aksi per kartu: "Mulai Konsultasi" (hanya jika online).
+- Aksi per kartu: "Mulai Konsultasi" untuk dokter online atau "Kirim Permintaan" untuk dokter offline.
 - **Responsif:** kartu dokter tersusun 1 / 2 / 3 kolom (ringkas / menengah / luas); banner alert CDS selalu selebar penuh di atas daftar.
 
 #### M-08 · Konfirmasi Sebelum Chat
-- Bottom sheet (ringkas) atau modal tengah 480 px (≥ `md`): dokter terpilih, daftar lampiran otomatis (ringkasan habit 7 hari, jenis alert), kolom keluhan singkat (opsional), tombol primer "Kirim Permintaan".
+- Bottom sheet (ringkas) atau modal tengah 480 px (≥ `md`): dokter terpilih dan daftar lampiran yang akan dibagikan—ringkasan habit 7 hari, jenis alert, tanda bahaya, dan detail keluhan—dengan consent berbagi yang jelas. Persetujuan berbagi profil terpisah dan opsional. Sediakan kolom keluhan singkat (opsional) dan tombol primer "Kirim Permintaan".
 
 #### M-09 · Menunggu Dokter
 - Status tiket: *Menunggu → Diterima → Berlangsung → Selesai / Kedaluwarsa*.
-- Hitung mundur **30 menit** sebelum tiket kedaluwarsa. Saat kedaluwarsa: layar info + tombol "Pilih dokter lain".
+- Jika dokter yang dipilih online, tampilkan hitung mundur **30 menit**. Jika offline, jelaskan bahwa tiket bertahan sampai jam praktik berikutnya dan balasan tidak langsung tersedia. Saat tiket kedaluwarsa: layar info + tombol "Pilih dokter lain".
 - **Responsif:** pada ≥ `md` konten berupa satu kartu terpusat maks 480 px di atas `canvas`; hitung mundur tetap menjadi elemen terbesar.
 
 #### M-10 · Ruang Chat
 - Header: tombol kembali, nama dokter, titik status, menu `…`.
-- Kartu **ringkasan terlampir** (dapat dilipat) di puncak percakapan: grafik mini 7 hari + badge alert.
+- Kartu **ringkasan terlampir** (dapat dilipat) di puncak percakapan: grafik mini 7 hari, badge alert, dan tanda bahaya/detail keluhan yang dibagikan dengan consent.
 - Daftar bubble, indikator mengetik, status terkirim/dibaca, kolom input menempel bawah dengan tombol kirim bulat hitam.
 - Saat sesi ditutup dokter: banner "Sesi selesai", input dinonaktifkan, tampil catatan/rekomendasi dokter dalam kartu.
-- **Responsif:** ringkas = layar penuh dengan kartu ringkasan terlampir yang dapat dilipat. Menengah = area chat selebar konten, kartu ringkasan tetap dapat dilipat. Luas = dua panel: chat di tengah (maks 720 px) dan **panel ringkasan terlampir** 320 px di kanan yang selalu terlihat (grafik 7 hari, badge alert, disclaimer), sehingga kartu lipat tidak dipakai. Input chat: `Enter` kirim, `Shift+Enter` baris baru pada perangkat dengan keyboard.
+- **Polling:** pesan diperbarui setiap 3–5 detik; tidak memakai WebSocket untuk MVP. Tampilkan keadaan menyambung ulang bila permintaan gagal.
+- **Responsif:** ringkas = layar penuh dengan kartu ringkasan terlampir yang dapat dilipat. Menengah = area chat selebar konten, kartu ringkasan tetap dapat dilipat. Luas = dua panel: chat di tengah (maks 720 px) dan **panel ringkasan terlampir** 320 px di kanan yang selalu terlihat (grafik 7 hari, badge alert, tanda bahaya yang dibagikan, disclaimer), sehingga kartu lipat tidak dipakai. Input chat: `Enter` kirim, `Shift+Enter` baris baru pada perangkat dengan keyboard.
 
 #### M-11 · Riwayat Konsultasi
 - Daftar sesi (tanggal, dokter, status). Detail: percakapan hanya-baca + catatan dokter + rekomendasi rujukan.
@@ -308,6 +350,8 @@ Muncul **otomatis** begitu form M-04 berhasil disimpan, sebagai modal kedua (bot
 
 #### M-13 · Profil dan Pengaturan
 - Data akun, profil kesehatan dasar (dapat diperbarui), pengaturan notifikasi/pengingat, ubah kata sandi, keluar, informasi privasi dan disclaimer klinis.
+- Profil wajib memuat P1–P3 dan P5–P7; perubahan dipakai pada evaluasi berikutnya. Profil klinis C1–C9 opsional, memiliki consent terpisah, tidak masuk skor, dan hanya dibagikan kepada dokter bila disetujui. Data kemungkinan hamil bersifat privat.
+- Berat badan bulanan opsional (fitur P2/pasca-demo) dapat dicatat tanpa target atau kategori berat badan.
 - **Responsif:** ringkas = daftar menu lalu subhalaman. Menengah dan luas = dua kolom: navigasi bagian (Akun, Profil kesehatan, Notifikasi, Keamanan, Privasi) di kiri 240 px, form di kanan, maks 960 px terpusat.
 
 ### 5.3 Aturan Responsif Umum (Mahasiswa)
@@ -349,7 +393,7 @@ Muncul **otomatis** begitu form M-04 berhasil disimpan, sebagai modal kedua (bot
 - Keadaan kosong: "Belum ada permintaan konsultasi" + status Online/Offline.
 
 #### D-03 · Permintaan Konsultasi
-- Tabel: pasien (nama, NIM), jenis alert, ringkasan keluhan, waktu masuk, sisa waktu, aksi **Terima / Tolak** (tolak wajib alasan singkat).
+- Tabel: pasien (nama, NIM), jenis alert dan urgensi tanda bahaya bila dibagikan, ringkasan keluhan, waktu masuk, sisa waktu, aksi **Terima / Tolak** (tolak wajib alasan singkat).
 - Filter: semua · hanya "Perlu Perhatian" · menunggu terlama. Pengurutan default: alert Perlu Perhatian di atas, lalu terlama.
 - Klik baris → panel samping pratinjau konteks tanpa meninggalkan halaman.
 
@@ -360,9 +404,9 @@ Layout tiga kolom:
 | :--- | :--- | :--- |
 | Kiri | 280 px | Daftar sesi aktif (nama, pratinjau pesan, badge belum dibaca) |
 | Tengah | fleksibel | Chat: header pasien + status sesi, daftar pesan, input dengan balasan cepat/templat, tombol **Tutup Sesi** |
-| Kanan | 360 px | **Panel konteks pasien:** badge alert + aturan yang terpicu (mis. F-02), grafik habit 7 hari (tidur, makan, stres), nilai parameter terakhir, riwayat konsultasi sebelumnya |
+| Kanan | 360 px | **Panel konteks pasien:** badge alert + aturan yang terpicu (mis. F-02), tanda bahaya dan detail keluhan yang dibagikan, grafik habit 7 hari (tidur, makan, stres, kesegaran), nilai parameter terakhir, riwayat konsultasi sebelumnya |
 
-- Panel kanan dapat diciutkan; disclaimer "skrining awal" tampil di atasnya.
+- Panel kanan hanya menampilkan data yang disetujui untuk dibagikan; profil klinis memerlukan consent terpisah. Panel dapat diciutkan; disclaimer "skrining awal" tampil di atasnya.
 - **Templat balasan cepat** (edukasi higiene tidur, saran nutrisi, anjuran ke klinik) dapat disisipkan ke input.
 
 #### D-05 · Tutup Sesi (modal/panel formulir)
@@ -403,7 +447,7 @@ Kerangka layout sama dengan dokter (sidebar + topbar) agar pola navigasi konsist
 - Banner peringatan: perubahan ambang memengaruhi evaluasi seluruh pengguna.
 
 #### A-04 · Log Audit CDS
-- Tabel evaluasi berstatus Perlu Perhatian: waktu, ID aturan terpicu, nilai input, pengguna (dengan akses terbatas), status tindak lanjut. Filter tanggal, aturan, status. Ekspor CSV.
+- Tabel evaluasi `PERLU_PERHATIAN` dan pemicuan tanda bahaya: waktu, ID aturan terpicu, nilai input, urgensi/tanda, versi aturan, pengguna (dengan akses terbatas), status tindak lanjut. Filter tanggal, aturan, status. Ekspor CSV.
 - Log perubahan konfigurasi dan akses data ditampilkan di tab terpisah.
 
 #### A-05 · Sistem dan Keamanan
@@ -422,7 +466,7 @@ Kerangka layout sama dengan dokter (sidebar + topbar) agar pola navigasi konsist
 | Sukses simpan | Toast singkat + perubahan langsung terlihat |
 | Aksi destruktif | Dialog konfirmasi dengan tombol bahaya |
 | Sesi kedaluwarsa (login) | Arahkan ke login, simpan halaman tujuan |
-| Real-time chat | Pesan masuk otomatis (Reverb/Pusher atau polling) + indikator "terhubung kembali" |
+| Real-time chat | Polling pesan setiap 3–5 detik + indikator "menyambung kembali"; tanpa WebSocket pada MVP |
 | Ubah ukuran layar / rotasi | Isian form, draf chat, dan posisi gulir dipertahankan; layout berganti pola tanpa memuat ulang halaman |
 
 ---
@@ -463,6 +507,8 @@ resources/views/
 │   ├── button.blade.php
 │   ├── badge-status.blade.php
 │   ├── alert-cds.blade.php
+│   ├── safety-screen.blade.php
+│   ├── weekly-checkin.blade.php
 │   ├── modal.blade.php
 │   ├── slider-field.blade.php
 │   ├── segmented.blade.php
@@ -473,7 +519,7 @@ resources/views/
 │   ├── student-nav.blade.php  # satu daftar menu, tiga bentuk (bottom nav / rail / sidebar)
 │   ├── drawer.blade.php
 │   └── page-grid.blade.php
-├── student/   (home, history, doctors, chat, profile; modal: tracker-modal, cds-result-modal)
+├── student/   (home, history, doctors, chat, profile, help; modal: tracker-modal, alert-modal; safety screen)
 ├── doctor/    (dashboard, requests, consultation, patients, schedule)
 └── admin/     (dashboard, users, cds-rules, audit-log, system)
 ```
@@ -489,18 +535,20 @@ resources/views/
 
 1. Siapkan `tailwind.config.js`, font, dan layout (`student`, `staff`, `guest`); layout `student` dengan `x-student-nav` tiga bentuk dan `x-page-grid` langsung dibuat responsif sejak awal.
 2. Bangun komponen dasar: card, button, badge-status, alert-cds, slider, segmented, chip.
-3. Halaman mahasiswa inti: Beranda → komponen `x-modal` → Modal Habit Tracker (M-04) → Modal Hasil CDS (M-05, 3 varian) → Riwayat. Setiap halaman dicek di tiga kelas layar sebelum lanjut.
-4. Alur konsultasi mahasiswa: Daftar dokter → Konfirmasi → Menunggu → Chat.
-5. Dokter: layout staff → Dashboard → Permintaan → Ruang Konsultasi → Tutup Sesi.
-6. Admin: Manajemen pengguna → Konfigurasi CDS → Log audit.
-7. Login/registrasi, notifikasi, profil, lalu uji responsif dan aksesibilitas. Uji pada lebar 360, 390, 430, 768, 1024, 1280, 1440 px; ponsel landscape (844×390); zoom 200%; dan navigasi keyboard-only di desktop.
+3. Halaman mahasiswa inti: Beranda → Modal Habit Tracker (M-04) → toast Normal / kartu Perhatian Mandiri / modal Perlu Perhatian (M-05) → Riwayat. Bangun layar keselamatan penuh dan bantuan statis sebagai jalur terpisah. Setiap halaman dicek di tiga kelas layar sebelum lanjut.
+4. Tambahkan kartu check-in mingguan di Beranda dan alurnya tanpa modal.
+5. Alur konsultasi mahasiswa: Daftar dokter → Konfirmasi consent → Menunggu (online/offline) → Chat dengan polling.
+6. Dokter: layout staff → Dashboard → Permintaan → Ruang Konsultasi → Tutup Sesi.
+7. Admin: Manajemen pengguna → Konfigurasi CDS → Log audit.
+8. Login/registrasi, notifikasi, profil, lalu uji responsif dan aksesibilitas. Uji pada lebar 360, 390, 430, 768, 1024, 1280, 1440 px; ponsel landscape (844×390); zoom 200%; dan navigasi keyboard-only di desktop.
 
 ---
 
 ## 13. Hal Terbuka
 
-- Field profil faktor risiko (M-02) dan parameter tambahan (mis. kesegaran bangun, suasana hati) menunggu spesifikasi CDS v2.1.
-- Ambang dan teks alert dapat berubah setelah validasi ahli; teks diambil dari konfigurasi, bukan ditulis permanen di view.
+- Isi pesan edukasi `PERHATIAN_MANDIRI`, disclaimer klinis, dan `safety_texts` (nomor klinik kampus dan nomor darurat) harus diputuskan sebelum fitur terkait dinyalakan.
+- Rujukan layanan konseling nyata harus tersedia sebelum kartu PHQ-2/GAD-2 diaktifkan.
+- Ambang dan teks alert berasal dari konfigurasi CDS berversi, bukan ditulis permanen di view.
 - Tidak ada panggilan video/suara pada MVP; tombol serupa tidak ditampilkan.
 - Logo, ilustrasi, dan foto dokter belum ditentukan (gunakan inisial sebagai pengganti). Panel kiri login (≥ `lg`) sementara memakai blok `sage` + ikon.
 - Rail ikon pada layar menengah perlu dicoba di tablet nyata; bila terasa sempit, alternatifnya top tab bar.
