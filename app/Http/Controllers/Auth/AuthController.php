@@ -18,8 +18,8 @@ class AuthController extends Controller
         if (Auth::check()) {
             $user = Auth::user();
             if ($user->isStudent()) {
-                return $user->isVerified() 
-                    ? redirect()->route('student.home') 
+                return $user->isVerified()
+                    ? redirect()->route('student.home')
                     : redirect()->route('verification.notice');
             } elseif ($user->isDoctor()) {
                 return redirect()->route('doctor.dashboard');
@@ -68,6 +68,16 @@ class AuthController extends Controller
             $request->session()->regenerate();
 
             $user = Auth::user();
+
+            if (! $user->is_active) {
+                Auth::logout();
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+
+                return back()->withErrors([
+                    'email' => 'Akun kamu dinonaktifkan oleh Administrator. Silakan hubungi klinik kampus.',
+                ])->onlyInput('email');
+            }
 
             if ($user->isStudent()) {
                 return $user->isVerified()

@@ -21,6 +21,8 @@ class ConsultTicket extends Model
         'status',
         'consent_share_data',
         'consent_share_profile',
+        'complaint_note',
+        'decline_reason',
         'requested_at',
         'accepted_at',
         'closed_at',
@@ -64,4 +66,3 @@ class ConsultTicket extends Model
         return $this->hasOne(MedicalRecord::class, 'ticket_id');
     }
 }
-

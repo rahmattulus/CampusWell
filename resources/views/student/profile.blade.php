@@ -352,6 +352,46 @@
         </form>
     </x-card>
 
+    <!-- Ganti Password (TEL-08) -->
+    <x-card tone="surface" :bordered="true" class="space-y-4">
+        <div>
+            <h2 class="text-base font-bold text-ink">Keamanan Akun (Ganti Password)</h2>
+            <p class="mt-1 text-xs text-ink-mute">Gunakan minimal 8 karakter untuk menjaga keamanan akun mahasiswa Anda.</p>
+        </div>
+
+        <form method="POST" action="{{ route('student.profile.password.update') }}" class="space-y-3">
+            @csrf
+            @method('PUT')
+
+            <div>
+                <label for="current_password" class="block text-xs font-semibold text-ink mb-1">Password Saat Ini</label>
+                <input id="current_password" type="password" name="current_password" required
+                    class="w-full h-10 rounded-control border border-line bg-surface-soft px-3 text-sm text-ink">
+                @error('current_password')
+                    <p class="text-[11px] text-status-risk-fg mt-1">{{ $message }}</p>
+                @enderror
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div>
+                    <label for="new_password" class="block text-xs font-semibold text-ink mb-1">Password Baru</label>
+                    <input id="new_password" type="password" name="password" required minlength="8"
+                        class="w-full h-10 rounded-control border border-line bg-surface-soft px-3 text-sm text-ink">
+                </div>
+                <div>
+                    <label for="new_password_confirmation" class="block text-xs font-semibold text-ink mb-1">Konfirmasi Password Baru</label>
+                    <input id="new_password_confirmation" type="password" name="password_confirmation" required minlength="8"
+                        class="w-full h-10 rounded-control border border-line bg-surface-soft px-3 text-sm text-ink">
+                </div>
+            </div>
+            @error('password')
+                <p class="text-[11px] text-status-risk-fg">{{ $message }}</p>
+            @enderror
+
+            <x-button type="submit" variant="secondary" class="w-full">Perbarui Password</x-button>
+        </form>
+    </x-card>
+
     <!-- Logout Button -->
     <div class="pt-4">
         <form method="POST" action="{{ route('logout') }}">

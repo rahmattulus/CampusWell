@@ -310,6 +310,87 @@ class CdsEvaluatorService
         ];
     }
 
+    /**
+     * Terapkan CBR sebagai pendukung ketika RBR = PERHATIAN_MANDIRI dan kasus approved mencukupi.
+     *
+     * @param  array<string, mixed>  $evaluation
+     * @param  array<int, array<string, mixed>|Model>  $historyLogs7Days
+     * @param  iterable<int, mixed>|null  $approvedCases
+     * @return array<string, mixed>
+     */
+    public function applySupportingCbr(
+        array $evaluation,
+        array $todayLog,
+        array $historyLogs7Days,
+        CbrMatcherService $matcher,
+        ?iterable $approvedCases = null
+    ): array {
+        if (($evaluation['final_level'] ?? null) !== 'PERHATIAN_MANDIRI' || ($evaluation['safety']['triggered'] ?? false)) {
+            return $evaluation;
+        }
+
+        $timeline = $this->buildTimeline($todayLog, $historyLogs7Days);
+        $vector = $matcher->buildFeatureVector($timeline, $this->config);
+        $cbrResult = $matcher->match($vector, $this->config, $approvedCases);
+        $evaluation['cbr'] = [
+            'enabled' => $cbrResult['enabled'],
+            'result' => $cbrResult['result'],
+            'top_similarity' => $cbrResult['top_similarity'],
+        ];
+
+        if (! $cbrResult['enabled'] || $cbrResult['result'] !== 'RISIKO') {
+            return $evaluation;
+        }
+
+        $today = $timeline[array_key_last($timeline)];
+        $specificChips = $this->configValue(['gastric', 'complaint', 'specific_chips'], []);
+        $complaints = is_array($this->value($today, 'complaints')) ? $this->value($today, 'complaints') : [];
+        $hasSpecificGastric = array_intersect($specificChips, $complaints) !== [];
+        $derived = $evaluation['derived_features'] ?? [];
+        $fatigueMinEvidence = $this->scoreFatigue($today, $derived)['subjective_points'] >= (int) $this->configValue(
+            ['fatigue', 'evidence', 'subjective_min'],
+            1
+        );
+
+        if (($evaluation['gastric_level'] ?? null) === 'PERHATIAN_MANDIRI' && $hasSpecificGastric) {
+            $evaluation['gastric_level'] = 'PERLU_PERHATIAN';
+            $evaluation['final_level'] = 'PERLU_PERHATIAN';
+            $evaluation['rules_triggered'][] = 'CBR-M';
+            $evaluation['ui']['modal'] = array_values(array_unique([
+                ...($evaluation['ui']['modal'] ?? []),
+                'GASTRIC',
+            ]));
+            $evaluation['alerts'][] = [
+                'type' => 'GASTRIC',
+                'title' => ($evaluation['acute_hint'] ?? false)
+                    ? 'Kemungkinan Gangguan Pencernaan Akut'
+                    : 'Risiko Gangguan Asam Lambung / Maag',
+                'score' => (int) ($evaluation['gastric_score'] ?? 0),
+                'rule_ids' => ['CBR-M'],
+                'reasons' => ['Pola 7 hari mirip kasus risiko lambung yang telah ditinjau dokter.'],
+            ];
+        } elseif (($evaluation['fatigue_level'] ?? null) === 'PERHATIAN_MANDIRI' && $fatigueMinEvidence) {
+            $evaluation['fatigue_level'] = 'PERLU_PERHATIAN';
+            $evaluation['final_level'] = 'PERLU_PERHATIAN';
+            $evaluation['rules_triggered'][] = 'CBR-F';
+            $evaluation['ui']['modal'] = array_values(array_unique([
+                ...($evaluation['ui']['modal'] ?? []),
+                'FATIGUE',
+            ]));
+            $evaluation['alerts'][] = [
+                'type' => 'FATIGUE',
+                'title' => 'Risiko Kelelahan Ekstrem & Burnout',
+                'score' => (int) ($evaluation['fatigue_score'] ?? 0),
+                'rule_ids' => ['CBR-F'],
+                'reasons' => ['Pola tidur 7 hari mirip kasus risiko kelelahan yang telah ditinjau dokter.'],
+            ];
+        }
+
+        $evaluation['rules_triggered'] = array_values(array_unique($evaluation['rules_triggered'] ?? []));
+
+        return $evaluation;
+    }
+
     public function calculateDerivedFeatures(
         array $todayLog,
         array $historyLogs7Days = [],
@@ -408,6 +489,7 @@ class CdsEvaluatorService
             'level' => $level,
             'rules' => $rules,
             'reasons' => $reasons,
+            'subjective_points' => $subjectivePoints,
         ];
     }
 

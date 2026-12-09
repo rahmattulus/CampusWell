@@ -14,8 +14,11 @@ class MedicalRecord extends Model
         'ticket_id',
         'doctor_id',
         'student_id',
+        'final_diagnosis',
         'clinical_notes',
         'recommendations',
+        'referral_action',
+        'follow_up_date',
         'learning_flag',
     ];
 
@@ -23,6 +26,7 @@ class MedicalRecord extends Model
     {
         return [
             'learning_flag' => 'boolean',
+            'follow_up_date' => 'date',
         ];
     }
 
@@ -41,4 +45,3 @@ class MedicalRecord extends Model
         return $this->belongsTo(User::class, 'student_id');
     }
 }
-

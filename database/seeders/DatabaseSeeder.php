@@ -3,8 +3,12 @@
 namespace Database\Seeders;
 
 use App\Models\CdsConfigVersion;
+use App\Models\CdsEvaluation;
+use App\Models\ConsultTicket;
 use App\Models\Doctor;
 use App\Models\HabitLog;
+use App\Models\MedicalRecord;
+use App\Models\SystemSetting;
 use App\Models\User;
 use App\Models\UserProfile;
 use Carbon\Carbon;
@@ -179,17 +183,107 @@ class DatabaseSeeder extends Seeder
         ];
 
         foreach ($sampleLogs as $log) {
-            HabitLog::create([
-                'user_id' => $studentAhmad->id,
-                'date' => Carbon::now()->subDays($log['days_ago'])->toDateString(),
-                'sleep_hours' => $log['sleep_hours'],
-                'meal_freq' => $log['meal_freq'],
-                'food_categories' => $log['food_categories'],
-                'late_eating_hours' => $log['late_eating_hours'],
-                'stress_level' => $log['stress_level'],
-                'complaints' => $log['complaints'],
-                'freshness' => $log['freshness'],
-            ]);
+            HabitLog::updateOrCreate(
+                [
+                    'user_id' => $studentAhmad->id,
+                    'date' => Carbon::now()->subDays($log['days_ago'])->toDateString(),
+                ],
+                [
+                    'sleep_hours' => $log['sleep_hours'],
+                    'meal_freq' => $log['meal_freq'],
+                    'food_categories' => $log['food_categories'],
+                    'late_eating_hours' => $log['late_eating_hours'],
+                    'stress_level' => $log['stress_level'],
+                    'complaints' => $log['complaints'],
+                    'freshness' => $log['freshness'],
+                ]
+            );
+        }
+
+        // Seed baseline CDS config version, system defaults, dan 32 kasus CBR + 1 pending review (DEM-01 / CBR-01)
+        $adminUser = User::where('role', 'admin')->first();
+        $doctorUser = User::where('role', 'doctor')->first();
+
+        $configRaw = file_get_contents(config_path('cds_config.json'));
+        $configJson = is_string($configRaw) ? (json_decode($configRaw, true) ?? []) : [];
+
+        if ($configJson !== []) {
+            CdsConfigVersion::updateOrCreate(
+                ['version' => $configJson['rules_version'] ?? '2.2.0'],
+                [
+                    'config_json' => $configJson,
+                    'changed_by' => $adminUser?->id,
+                    'approved_by_expert' => true,
+                    'notes' => 'Baseline konfigurasi klinis CampusWell v2.2.0',
+                ]
+            );
+        }
+
+        SystemSetting::setValue('ticket_online_expiry_minutes', 30, $adminUser?->id);
+        SystemSetting::setValue('ticket_offline_expiry_minutes', 120, $adminUser?->id);
+
+        $this->call(CbrCasesSeeder::class);
+
+        // Seed mahasiswa pending verifikasi & contoh tiket konsultasi selesai agar demo siap pakai
+        User::updateOrCreate(
+            ['email' => 'pending.nim@kampus.ac.id'],
+            [
+                'name' => 'Dina Maharani (Pending)',
+                'nim' => '230109901',
+                'password' => 'password123',
+                'role' => 'student',
+                'verification_status' => 'pending',
+                'is_active' => true,
+            ]
+        );
+
+        $latestAhmadLog = HabitLog::where('user_id', $studentAhmad->id)->orderByDesc('date')->first();
+        if ($latestAhmadLog && $doctorUser) {
+            $eval = CdsEvaluation::updateOrCreate(
+                ['habit_log_id' => $latestAhmadLog->id],
+                [
+                    'user_id' => $studentAhmad->id,
+                    'date' => $latestAhmadLog->date,
+                    'final_level' => 'PERLU_PERHATIAN',
+                    'fatigue_score' => 5,
+                    'fatigue_level' => 'PERLU_PERHATIAN',
+                    'gastric_score' => 6,
+                    'gastric_level' => 'PERLU_PERHATIAN',
+                    'safety' => ['triggered' => false, 'urgency' => null, 'red_flags' => []],
+                    'rules_version' => '2.2.0',
+                ]
+            );
+
+            $demoTicket = ConsultTicket::updateOrCreate(
+                ['ticket_number' => 'CW-DEMO-001'],
+                [
+                    'student_id' => $studentAhmad->id,
+                    'doctor_id' => $doctorUser->id,
+                    'evaluation_id' => $eval->id,
+                    'source' => 'alert',
+                    'status' => 'closed',
+                    'consent_share_data' => true,
+                    'consent_share_profile' => false,
+                    'complaint_note' => 'Tidur sering di bawah 5 jam menjelang deadline dan perut perih pagi hari.',
+                    'requested_at' => now()->subDays(2),
+                    'accepted_at' => now()->subDays(2)->addMinutes(8),
+                    'closed_at' => now()->subDays(2)->addMinutes(32),
+                ]
+            );
+
+            MedicalRecord::updateOrCreate(
+                ['ticket_id' => $demoTicket->id],
+                [
+                    'doctor_id' => $doctorUser->id,
+                    'student_id' => $studentAhmad->id,
+                    'final_diagnosis' => 'Suspek dispepsia fungsional ringan dan kurang tidur akut',
+                    'clinical_notes' => 'Pasien mengeluh perih ulu hati pagi hari disertai begadang 3 hari berturut-turut.',
+                    'recommendations' => 'Perbaiki jadwal tidur >=7 jam, makan teratur porsi kecil, hindari pedas & kafein.',
+                    'referral_action' => 'Konsultasi ulang jika keluhan menetap >3 hari',
+                    'follow_up_date' => now()->addDays(3)->toDateString(),
+                    'learning_flag' => true,
+                ]
+            );
         }
     }
 }

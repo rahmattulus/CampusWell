@@ -43,7 +43,7 @@
                         <span>Permintaan</span>
                     </div>
                     @php
-                        $pendingCount = \App\Models\ConsultTicket::where('status', 'requested')->count();
+                        $pendingCount = \App\Models\ConsultTicket::where('doctor_id', auth()->id())->where('status', 'requested')->count();
                     @endphp
                     @if($pendingCount > 0)
                         <span class="px-2 py-0.5 text-xs rounded-full font-semibold {{ request()->routeIs('doctor.requests*') ? 'bg-white text-ink' : 'bg-status-risk-bg text-status-risk-fg' }}">
@@ -68,6 +68,12 @@
                    class="flex items-center gap-3 px-3.5 py-2.5 rounded-control text-sm font-medium transition-colors {{ request()->routeIs('doctor.schedule*') ? 'bg-ink text-white' : 'text-ink-soft hover:bg-surface-soft hover:text-ink' }}">
                     <i data-lucide="clock" class="w-4 h-4"></i>
                     <span>Jadwal & Status</span>
+                </a>
+
+                <a href="{{ route('doctor.cases') }}"
+                   class="flex items-center gap-3 px-3.5 py-2.5 rounded-control text-sm font-medium transition-colors {{ request()->routeIs('doctor.cases*') ? 'bg-ink text-white' : 'text-ink-soft hover:bg-surface-soft hover:text-ink' }}">
+                    <i data-lucide="book-open-check" class="w-4 h-4"></i>
+                    <span>Tinjau Kasus CBR</span>
                 </a>
             @else
                 <!-- Menu Admin IT -->
@@ -153,12 +159,15 @@
                         $doctorProfile = auth()->user()->doctorProfile;
                         $isOnline = $doctorProfile?->is_online ?? false;
                     @endphp
-                    <div class="flex items-center gap-2 px-3 py-1.5 rounded-full border border-line bg-surface text-xs font-medium">
-                        <span class="w-2.5 h-2.5 rounded-full {{ $isOnline ? 'bg-status-normal-fg animate-pulse' : 'bg-ink-mute' }}"></span>
-                        <span class="{{ $isOnline ? 'text-status-normal-fg font-semibold' : 'text-ink-mute' }}">
-                            {{ $isOnline ? 'Online (Menerima Konsultasi)' : 'Offline' }}
-                        </span>
-                    </div>
+                    <form method="POST" action="{{ route('doctor.status.toggle') }}">
+                        @csrf
+                        <button type="submit" class="flex items-center gap-2 px-3 py-1.5 rounded-full border border-line bg-surface hover:bg-surface-soft text-xs font-medium cursor-pointer" title="Klik untuk ubah status Online/Offline">
+                            <span class="w-2.5 h-2.5 rounded-full {{ $isOnline ? 'bg-status-normal-fg animate-pulse' : 'bg-ink-mute' }}"></span>
+                            <span class="{{ $isOnline ? 'text-status-normal-fg font-semibold' : 'text-ink-mute' }}">
+                                {{ $isOnline ? 'Online (Menerima Konsultasi)' : 'Offline' }}
+                            </span>
+                        </button>
+                    </form>
                 @endif
 
                 <div class="text-xs text-ink-mute">

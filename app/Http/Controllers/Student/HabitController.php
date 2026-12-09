@@ -11,6 +11,7 @@ use App\Models\ConsultTicket;
 use App\Models\HabitLog;
 use App\Models\User;
 use App\Services\AlertPolicyService;
+use App\Services\CbrMatcherService;
 use App\Services\CdsEvaluatorService;
 use App\Services\ComplaintEpisodeService;
 use Carbon\Carbon;
@@ -30,7 +31,8 @@ class HabitController extends Controller
         Request $request,
         CdsEvaluatorService $evaluator,
         AlertPolicyService $alertPolicy,
-        ComplaintEpisodeService $episodeService
+        ComplaintEpisodeService $episodeService,
+        CbrMatcherService $cbrMatcher
     ): JsonResponse {
         $habitInputOptions = $evaluator->habitInputOptions();
         $user = Auth::user();
@@ -281,12 +283,24 @@ class HabitController extends Controller
         // Profil risiko
         $profile = $user->profile;
 
-        // Jalankan evaluasi CDS v2.2
+        // Jalankan evaluasi CDS v2.2 + CBR pendukung opsional (NFR-06: gagal CBR tidak gagalkan RBR)
+        $todayPayload = array_merge($validated, ['date' => $todayDate]);
         $evaluationResult = $evaluator->evaluate(
-            array_merge($validated, ['date' => $todayDate]),
+            $todayPayload,
             $historyLogs->all(),
             $profile
         );
+
+        try {
+            $evaluationResult = $evaluator->applySupportingCbr(
+                $evaluationResult,
+                $todayPayload,
+                $historyLogs->all(),
+                $cbrMatcher
+            );
+        } catch (\Throwable) {
+            // Biarkan hasil RBR murni berjalan penuh bila CBR bermasalah
+        }
 
         $habitLog = null;
         $cdsEvaluation = null;

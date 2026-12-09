@@ -56,8 +56,16 @@
                 @if(isset($headerActions))
                     {{ $headerActions }}
                 @else
-                    <a href="{{ route('student.profile') }}" class="w-9 h-9 rounded-full bg-surface border border-line flex items-center justify-center text-ink shadow-card hover:bg-surface-soft active:scale-95 transition-all" title="Profil">
+                    @php
+                        $unreadNotifCount = auth()->check()
+                            ? \App\Models\AppNotification::where('user_id', auth()->id())->whereNull('read_at')->count()
+                            : 0;
+                    @endphp
+                    <a href="{{ route('student.notifications') }}" class="relative w-9 h-9 rounded-full bg-surface border border-line flex items-center justify-center text-ink shadow-card hover:bg-surface-soft active:scale-95 transition-all" title="Notifikasi">
                         <i data-lucide="bell" class="w-4 h-4"></i>
+                        @if($unreadNotifCount > 0)
+                            <span class="absolute top-1 right-1 w-2.5 h-2.5 rounded-full bg-sky-strong ring-2 ring-surface" aria-label="{{ $unreadNotifCount }} belum dibaca"></span>
+                        @endif
                     </a>
                 @endif
             </div>
