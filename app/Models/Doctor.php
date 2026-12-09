@@ -15,13 +15,17 @@ class Doctor extends Model
         'specialization',
         'sip_number',
         'practice_schedule',
+        'weekly_schedule',
         'is_online',
+        'auto_offline',
     ];
 
     protected function casts(): array
     {
         return [
             'is_online' => 'boolean',
+            'auto_offline' => 'boolean',
+            'weekly_schedule' => 'array',
         ];
     }
 
@@ -30,4 +34,3 @@ class Doctor extends Model
         return $this->belongsTo(User::class);
     }
 }
-

@@ -85,4 +85,9 @@ class User extends Authenticatable
     {
         return $this->hasMany(ConsultTicket::class, 'doctor_id');
     }
+
+    public function appNotifications(): HasMany
+    {
+        return $this->hasMany(AppNotification::class)->latest();
+    }
 }

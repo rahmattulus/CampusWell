@@ -56,9 +56,9 @@ Dokumen hidup untuk melacak progres. Siapa pun yang melanjutkan pekerjaan cukup 
 
 > **Perbarui bagian ini setiap selesai satu tugas.**
 
-- **Posisi terakhir:** Fase 0–3 diverifikasi; DOC-01 dan DOC-05 tersedia di luar repo. CDS-05–08, HAB-07–10, PRF-01, dan HLP-01 telah diimplementasikan secara lokal, menunggu penutupan Fase 4b untuk review/merge serta migrasi. PRF-01 menambahkan P1–P3 dan P5–P7 pada registrasi/edit profil; HLP-01 menyediakan panduan keselamatan dan disclaimer hasil. Pemeriksaan responsif 360–430 px masih tertunda.
-- **Penting sebelum menulis kode:** CDS-03 awal diimplementasikan dengan aturan F-01/F-02/M-01/M-02 dan 8 skenario prototipe. **Cek apakah kode saat ini memakai aturan itu atau skor v2.1.** Apa pun hasilnya, CDS-06 menggantikannya dengan aturan v2.2. Tugas yang sudah `[x]` tetapi terdampak ditandai `↻` dan diselesaikan lewat tugas Fase 4b.
-- **Mulai dari:** habiskan pemeriksaan responsif HAB-07–10 sebelum penutupan fase. Review/merge serta migrasi dilakukan bersama saat fase ditutup.
+- **Posisi terakhir:** Fase 5 (`HIS-01..03`) dan Fase 6 (`TEL-01..08`) selesai diimplementasikan dan diuji secara lokal (riwayat & grafik Chart.js mahasiswa, daftar dokter, consent konsultasi terpisah, tiket menunggu + scheduler kedaluwarsa, polling chat 4 detik tanpa WebSocket, riwayat konsultasi, notifikasi in-app, serta ubah password). Fase 7–10 dibiarkan terbuka untuk dikerjakan oleh anggota tim berikutnya.
+- **Catatan integrasi:** `SafetyContextController` (Fase 4b) dan placeholder portal dokter/admin tetap dipertahankan apa adanya agar pengerjaan Fase 7 (`DR-01..08`) dan Fase 8 (`AD-01..05`) dapat langsung menyambung.
+- **Mulai dari:** Lanjutkan Fase 7 (`DR-01` dst.) dan Fase 8 (`AD-01` dst.).
 - **Bisa dikerjakan paralel sekarang:**
   - `FE` → pemeriksaan responsif HAB-07–10
   - `CHAT` → `TEL-01`, lalu `TEL-02`
@@ -91,8 +91,8 @@ Jadwal ini adalah target, bukan jaminan. Bila hari tertentu meleset, geser tugas
 | 3 | Autentikasi & RBAC | FE + CDS | selesai | 5 / 5 | — | — | — |
 | 4 | Habit Tracker & CDS (versi awal) | FE + CDS | selesai (↻ direvisi di 4b) | 10 / 10 | — | — | — |
 | 4b | Revisi v2.2: CDS, keselamatan, form | FE + CDS | 1–4 | 0 / 13 | 10 | 1 | 2 |
-| 5 | Riwayat & grafik | FE | 5–6 | 0 / 3 | — | 2 | 1 |
-| 6 | Telemedicine sisi mahasiswa | CHAT + FE | 1–6 | 1 / 8 | 6 | 1 | 1 |
+| 5 | Riwayat & grafik | FE | 5–6 | 3 / 3 | — | 2 | 1 |
+| 6 | Telemedicine sisi mahasiswa | CHAT + FE | 1–6 | 8 / 8 | 6 | 1 | 1 |
 | 7 | Dashboard dokter | CHAT + FE | 4–6 | 0 / 8 | 4 | 2 | 2 |
 | 8 | Admin | FE + CDS | 5–6 | 0 / 5 | — | 3 | 2 |
 | 9 | CBR & dataset Kaggle (pendukung) | CDS | setelah demo | 0 / 5 | — | — | 5 |
@@ -220,21 +220,21 @@ Profil yang dibaca: P1, P2, P3, P5, P6, P7.
 - [x] **PRF-02** Profil klinis lengkap C1–C9 (opsional, consent terpisah, tidak masuk skor) — `FE` + `CDS` · **P2** · implementasi lokal; data dienkripsi, C5 privat, validasi dan persetujuan terpisah; tes fitur lulus · butuh: PRF-01
 
 ### Fase 5 — Riwayat & Grafik (`FE`)
-- [ ] **HIS-01** Halaman Riwayat dengan tab Hari/Minggu/Bulan (M-06) — **P1** · Hari 5 · butuh: HAB-10
-- [ ] **HIS-02** Grafik tren tidur, pola makan, stres, kesegaran (Chart.js) — **P1** · Hari 6 · butuh: HIS-01
-- [ ] **HIS-03** Detail log harian dan ringkasan kalimat otomatis — **P2** · butuh: HIS-01
+- [x] **HIS-01** Halaman Riwayat dengan tab Hari/Minggu/Bulan (M-06) — **P1** · Hari 5 · butuh: HAB-10
+- [x] **HIS-02** Grafik tren tidur, pola makan, stres, kesegaran (Chart.js) — **P1** · Hari 6 · butuh: HIS-01
+- [x] **HIS-03** Detail log harian dan ringkasan kalimat otomatis — **P2** · butuh: HIS-01
 
 ## 8. Fase 6–10 — Telemedicine, Dokter, Admin, CBR, Pengujian
 
 ### Fase 6 — Telemedicine sisi mahasiswa
-- [ ] **TEL-01** Status dokter Online/Offline + jadwal praktik (data dan API) — `CHAT` · **P0** · Hari 1 · butuh: SET-04
-- [ ] **TEL-02** Daftar dokter (M-07) — `FE` · **P0** · Hari 2 · butuh: TEL-01
-- [ ] **TEL-03** Konfirmasi (consent berbagi ringkasan habit; profil terpisah) + pembuatan tiket dengan lampiran habit 7 hari, alert, dan keselamatan (M-08) — `CHAT` · **P0** · Hari 2–3 · butuh: TEL-02 (data alert tiruan sampai HAB-10)
-- [ ] **TEL-04** Tiket menunggu (M-09); kedaluwarsa otomatis lewat scheduler: 30 menit bila dokter Online, sampai jam praktik berikutnya bila Offline (scheduler boleh P1) — `CHAT` · **P0** · Hari 3 · butuh: TEL-03
+- [x] **TEL-01** Status dokter Online/Offline + jadwal praktik (data dan API) — `CHAT` · **P0** · Hari 1 · butuh: SET-04
+- [x] **TEL-02** Daftar dokter (M-07) — `FE` · **P0** · Hari 2 · butuh: TEL-01
+- [x] **TEL-03** Konfirmasi (consent berbagi ringkasan habit; profil terpisah) + pembuatan tiket dengan lampiran habit 7 hari, alert, dan keselamatan (M-08) — `CHAT` · **P0** · Hari 2–3 · butuh: TEL-02 (data alert tiruan sampai HAB-10)
+- [x] **TEL-04** Tiket menunggu (M-09); kedaluwarsa otomatis lewat scheduler: 30 menit bila dokter Online, sampai jam praktik berikutnya bila Offline (scheduler boleh P1) — `CHAT` · **P0** · Hari 3 · butuh: TEL-03
 - [x] **TEL-05** Keputusan teknologi real-time: **polling 3–5 detik, tanpa WebSocket** (selaras SRS v0.2) — `CHAT` · **P0** · diputuskan 9 Des
-- [ ] **TEL-06** Ruang chat mahasiswa (M-10) dengan polling — `CHAT` + `FE` · **P0** · Hari 4 · butuh: TEL-04, UI-07
-- [ ] **TEL-07** Riwayat konsultasi (M-11) dan notifikasi in-app (M-12) — `FE` · **P1** · Hari 6 · butuh: TEL-06
-- [ ] **TEL-08** Profil dan pengaturan (M-13) — `FE` · **P2** · butuh: PRF-01
+- [x] **TEL-06** Ruang chat mahasiswa (M-10) dengan polling — `CHAT` + `FE` · **P0** · Hari 4 · butuh: TEL-04, UI-07
+- [x] **TEL-07** Riwayat konsultasi (M-11) dan notifikasi in-app (M-12) — `FE` · **P1** · Hari 6 · butuh: TEL-06
+- [x] **TEL-08** Profil dan pengaturan (M-13) — `FE` · **P2** · butuh: PRF-01
 
 ### Fase 7 — Dashboard Dokter
 - [ ] **DR-01** Dashboard dokter (D-02) — `FE` · **P0** · Hari 4 · butuh: UI-02, UI-07, TEL-01
@@ -277,6 +277,7 @@ Tambahkan entri baru **di atas** entri lama. Satu entri per sesi kerja yang meng
 
 | Tanggal | Oleh | Selesai | Sedang jalan / belum tuntas | Lanjut dari |
 | :--- | :--- | :--- | :--- | :--- |
+| 9 Des 2026 | Naren | Fase 5 (`HIS-01..03`: Riwayat tab Hari/Minggu/Bulan, Chart.js tren 4 metrik, detail JSON log & ringkasan otomatis) dan Fase 6 (`TEL-01..08`: daftar dokter Online/Offline, konfirmasi consent terpisah & 1 tiket aktif, halaman menunggu + scheduler kedaluwarsa `tickets:expire`, chat mahasiswa polling 4 detik, riwayat konsultasi, notifikasi in-app, dan ubah password mahasiswa) beserta tes fitur Fase 5–6 dan `npm run build` | Fase 7–10 belum dikerjakan (dibiarkan terbuka untuk tim) | Lanjutkan ke Fase 7 (`DR-01..08`) dan Fase 8 (`AD-01..05`) |
 | 9 Des 2026 | Copilot | Status migrasi lokal MySQL (`campuswell`) diverifikasi; tabel `weekly_checkins`, `body_weights`, dan `alert_states` tersedia | Semua migrasi sudah tercatat `Ran` sebelum perintah dijalankan; `php artisan migrate` melaporkan tidak ada migrasi pending. Merge menunggu uji lokal pengguna; WKL-01/02 tetap nonaktif sesuai keputusan | Pengguna menguji aplikasi lokal, lalu tentukan waktu merge |
 | 9 Des 2026 | Copilot | PRF-02 lokal: formulir C1–C9 opsional dengan consent penyimpanan terpisah, enkripsi, privasi C5, dan validasi; 19 tes fitur (90 assertion) dan Pint lulus | WKL-01/02 ditunda atas keputusan pengguna: rujukan konseling belum tersedia dan PHQ-2/GAD-2 Indonesia belum terverifikasi; fitur tetap nonaktif. Migrasi, merge, dan cek responsif ditunda sesuai keputusan fase | Lanjut WKL hanya setelah rujukan konseling resmi dan sumber instrumen tervalidasi tersedia |
 | 9 Des 2026 | Copilot | PRF-01 dan HLP-01 lokal: P1–P3/P5–P7 wajib saat registrasi dan edit profil; consent wajib; panduan IGD dan disclaimer ditautkan dari Beranda, form, serta hasil. 19 tes fitur terarah (87 assertion) dan Pint lulus | Pemeriksaan responsif HAB-07–10 tertunda; kontak klinik/darurat belum dikonfigurasi; migrasi dan merge menunggu penutupan Fase 4b | Pemeriksaan responsif dan gerbang penutupan Fase 4b |
