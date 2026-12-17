@@ -55,4 +55,28 @@ class CdsConfigurationTest extends TestCase
 
         $this->assertDatabaseMissing('cds_config_versions', ['version' => '2.2.1']);
     }
+
+    public function test_admin_rule_matrix_uses_descriptions_from_the_active_configuration(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+            'verification_status' => 'verified',
+        ]);
+        $config = json_decode(file_get_contents(config_path('cds_config.json')), true, 512, JSON_THROW_ON_ERROR);
+        $config['rules_version'] = '2.2.1';
+        $config['rule_catalog'][0]['rules'][0]['name'] = 'Label aturan dari konfigurasi aktif';
+
+        $this->actingAs($admin)
+            ->post(route('admin.cds-rules.update'), [
+                'version' => '2.2.1',
+                'notes' => 'Uji matriks dinamis',
+                'config_json' => json_encode($config, JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR),
+            ])
+            ->assertRedirect(route('admin.cds-rules', ['tab' => 'config']));
+
+        $this->actingAs($admin)
+            ->get(route('admin.cds-rules', ['tab' => 'rules']))
+            ->assertOk()
+            ->assertSee('Label aturan dari konfigurasi aktif');
+    }
 }

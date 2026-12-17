@@ -43,7 +43,7 @@
             <template x-if="status === 'requested' && !doctorOnline">
                 <div class="rounded-card-sm bg-butter/60 p-4 space-y-1 text-xs text-ink-soft leading-relaxed">
                     <strong class="text-ink block">Mode Permintaan Asinkron</strong>
-                    Dokter sedang Offline. Tiketmu bertahan hingga jam praktik berikutnya ({{ $ticket->doctor?->doctorProfile?->practice_schedule ?? 'jadwal klinik' }}) dan balasan akan dikirimkan setelah dokter online.
+                    Dokter sedang Offline. Tiketmu bertahan hingga jam praktik berikutnya ({{ $ticket->doctor?->doctorProfile?->practiceScheduleSummary() ?? 'jadwal klinik' }}) dan balasan akan dikirimkan setelah dokter online.
                 </div>
             </template>
 

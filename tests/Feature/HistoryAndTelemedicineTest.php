@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\AppNotification;
 use App\Models\CdsEvaluation;
+use App\Models\ChatMessage;
 use App\Models\ConsultTicket;
 use App\Models\Doctor;
 use App\Models\HabitLog;
@@ -11,6 +12,7 @@ use App\Models\User;
 use App\Models\UserProfile;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
@@ -100,12 +102,17 @@ class HistoryAndTelemedicineTest extends TestCase
             'user_id' => $doctorUser->id,
             'specialization' => 'Dokter Umum Klinik Kampus',
             'is_online' => true,
+            'practice_schedule' => json_encode([
+                'Senin' => '08:00 - 15:00',
+            ], JSON_THROW_ON_ERROR),
         ]);
 
         $this->actingAs($student)
             ->get(route('student.consultation'))
             ->assertOk()
-            ->assertSee($doctorUser->name);
+            ->assertSee($doctorUser->name)
+            ->assertSeeText('Senin: 08:00 - 15:00')
+            ->assertDontSee('{&quot;Senin&quot;');
 
         // Wajib consent_share_data
         $this->actingAs($student)
@@ -128,6 +135,14 @@ class HistoryAndTelemedicineTest extends TestCase
         $response->assertRedirect(route('student.consultations.waiting', $ticket));
         $this->assertSame('requested', $ticket->status);
 
+        Doctor::where('user_id', $doctorUser->id)->update(['is_online' => false]);
+        $this->actingAs($student)
+            ->get(route('student.consultations.waiting', $ticket))
+            ->assertOk()
+            ->assertSeeText('Senin: 08:00 - 15:00')
+            ->assertDontSee('{&quot;Senin&quot;');
+        Doctor::where('user_id', $doctorUser->id)->update(['is_online' => true]);
+
         // Hanya boleh 1 tiket aktif
         $this->actingAs($student)
             ->post(route('student.consultations.store'), [
@@ -146,6 +161,11 @@ class HistoryAndTelemedicineTest extends TestCase
             ])
             ->assertOk()
             ->assertJsonPath('success', true);
+
+        $chatMessage = ChatMessage::firstOrFail();
+        $this->assertSame('Selamat sore dok, saya sering begadang.', $chatMessage->message);
+        $storedMessage = (string) DB::table('chat_messages')->where('id', $chatMessage->id)->value('message');
+        $this->assertFalse(str_contains($storedMessage, 'Selamat sore dok'));
 
         $this->actingAs($student)
             ->postJson(route('student.consultations.messages.store', $ticket), [

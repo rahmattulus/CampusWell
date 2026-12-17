@@ -98,6 +98,104 @@
     "fatigue": { "mandiri_min": 2, "perlu_min": 4 },
     "gastric": { "mandiri_min": 3, "perlu_min": 5 }
   },
+  "rule_catalog": [
+    {
+      "domain": "Kelelahan & Kualitas Istirahat (Skor F)",
+      "badge": "FATIGUE",
+      "rules": [
+        {
+          "id": "F-01",
+          "name": "Perhatian Mandiri",
+          "condition": "Skor F mencapai ambang mandiri ({{levels.fatigue.mandiri_min}}); kontribusi mengikuti parameter fatigue.",
+          "impact": "Level PERHATIAN_MANDIRI."
+        },
+        {
+          "id": "F-02",
+          "name": "Perlu Perhatian",
+          "condition": "Skor F mencapai ambang ({{levels.fatigue.perlu_min}}) dan memenuhi bukti minimum fatigue.evidence.",
+          "impact": "Level PERLU_PERHATIAN."
+        },
+        {
+          "id": "F-CAP",
+          "name": "Bukti Belum Cukup",
+          "condition": "Skor F mencapai ambang risiko tetapi tidak memenuhi bukti minimum.",
+          "impact": "Level dibatasi menjadi PERHATIAN_MANDIRI."
+        }
+      ]
+    },
+    {
+      "domain": "Gangguan Asam Lambung / Dispepsia (Skor M)",
+      "badge": "GASTRIC",
+      "rules": [
+        {
+          "id": "M-01",
+          "name": "Perhatian Mandiri",
+          "condition": "Skor M mencapai ambang mandiri ({{levels.gastric.mandiri_min}}); pemicu makanan mengikuti gastric.trigger_foods.",
+          "impact": "Level PERHATIAN_MANDIRI."
+        },
+        {
+          "id": "M-02",
+          "name": "Perlu Perhatian",
+          "condition": "Skor M mencapai ambang ({{levels.gastric.perlu_min}}) dan memenuhi bukti minimum gastric.evidence.",
+          "impact": "Level PERLU_PERHATIAN."
+        },
+        {
+          "id": "M-CAP",
+          "name": "Bukti Belum Cukup",
+          "condition": "Skor M mencapai ambang risiko tetapi tidak memenuhi bukti minimum.",
+          "impact": "Level dibatasi menjadi PERHATIAN_MANDIRI."
+        },
+        {
+          "id": "M-K1",
+          "name": "Keluhan Berulang dengan Riwayat",
+          "condition": "Keluhan lambung berulang dan profil memenuhi syarat gastric.complaint_rules.k2_min_days.",
+          "impact": "Eskalasi ke PERHATIAN_MANDIRI."
+        },
+        {
+          "id": "M-K2",
+          "name": "Keluhan Berulang dengan Pemicu",
+          "condition": "Keluhan muncul pada minimal {{gastric.complaint_rules.k2_min_days}} hari dan skor memenuhi {{gastric.complaint_rules.k2_score_min}}.",
+          "impact": "Eskalasi ke PERLU_PERHATIAN."
+        },
+        {
+          "id": "M-K3",
+          "name": "Keluhan Lambung Berulang",
+          "condition": "Keluhan muncul minimal {{gastric.complaint_rules.k3_min_days}} hari dalam jendela lima hari.",
+          "impact": "Eskalasi ke PERLU_PERHATIAN."
+        },
+        {
+          "id": "M-P",
+          "name": "Pola Skor Lambung Berulang",
+          "condition": "Skor lambung tinggi berulang sesuai gastric.evidence dan gastric.complaint_rules.",
+          "impact": "Eskalasi ke PERLU_PERHATIAN."
+        },
+        {
+          "id": "M-D",
+          "name": "Keluhan Berkepanjangan",
+          "condition": "Durasi keluhan termasuk gastric.duration_rule.long_bands.",
+          "impact": "Eskalasi ke PERLU_PERHATIAN."
+        },
+        {
+          "id": "M-W1",
+          "name": "Keluhan Mengganggu Aktivitas",
+          "condition": "Keluhan terjadi minimal {{gastric.weekly.w1_min_days}} hari dan mengganggu aktivitas sesuai gastric.weekly.w1_interference.",
+          "impact": "Level PERLU_PERHATIAN."
+        },
+        {
+          "id": "M-W2",
+          "name": "Keluhan Belum Membaik",
+          "condition": "Pemakaian obat bebas rutin dengan keluhan yang belum membaik.",
+          "impact": "Level PERLU_PERHATIAN."
+        },
+        {
+          "id": "M-W3",
+          "name": "Pemakaian Obat Rutin",
+          "condition": "Pemakaian obat bebas rutin tanpa kondisi eskalasi M-W1 atau M-W2.",
+          "impact": "Level PERHATIAN_MANDIRI."
+        }
+      ]
+    }
+  ],
   "fatigue": {
     "sleep_points": [
       { "lt": 4.5, "pts": 3 },

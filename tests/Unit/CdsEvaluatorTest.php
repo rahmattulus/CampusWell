@@ -62,7 +62,7 @@ class CdsEvaluatorTest extends TestCase
         $this->assertSame(2, $result['derived_features']['filled_days_7']);
     }
 
-    public function test_weekly_screening_does_not_change_fatigue_or_gastric_daily_scores(): void
+    public function test_unvalidated_weekly_scores_do_not_change_daily_scores_or_trigger_counseling(): void
     {
         $today = $this->normalDay('2026-11-14');
         $weekly = [
@@ -77,7 +77,7 @@ class CdsEvaluatorTest extends TestCase
         $this->assertSame(0, $result['fatigue_score']);
         $this->assertSame(0, $result['gastric_score']);
         $this->assertSame('NORMAL', $result['final_level']);
-        $this->assertTrue($result['counseling_referral']);
+        $this->assertFalse($result['counseling_referral']);
     }
 
     public function test_complaint_patterns_and_weekly_otc_use_can_independently_raise_levels(): void
@@ -519,7 +519,7 @@ class CdsEvaluatorTest extends TestCase
                 [],
                 null,
                 false,
-                true
+                false
             ),
             '26' => $this->scenario(
                 $normal(['complaints' => ['perih'], 'severity' => 2]),

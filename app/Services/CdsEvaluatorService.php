@@ -129,6 +129,97 @@ class CdsEvaluatorService
     }
 
     /**
+     * @return array<int, array{domain: string, badge: string, rules: array<int, array{id: string, name: string, condition: string, impact: string}>}>
+     */
+    public function ruleGroups(): array
+    {
+        $groups = $this->config['rule_catalog'] ?? null;
+
+        if ($groups === null) {
+            $configPath = function_exists('config_path') && app()->bound('path.config')
+                ? config_path('cds_config.json')
+                : dirname(__DIR__, 2).DIRECTORY_SEPARATOR.'config'.DIRECTORY_SEPARATOR.'cds_config.json';
+            $defaultConfig = json_decode(file_get_contents($configPath), true, 512, JSON_THROW_ON_ERROR);
+            $groups = $defaultConfig['rule_catalog'] ?? null;
+        }
+
+        if (! is_array($groups) || ! array_is_list($groups) || $groups === []) {
+            throw new RuntimeException('CDS rule catalog is missing or invalid.');
+        }
+
+        foreach ($groups as $group) {
+            if (
+                ! is_array($group)
+                || ! is_string($group['domain'] ?? null)
+                || ! is_string($group['badge'] ?? null)
+                || ! is_array($group['rules'] ?? null)
+                || ! array_is_list($group['rules'])
+            ) {
+                throw new RuntimeException('CDS rule catalog group is invalid.');
+            }
+
+            foreach ($group['rules'] as $rule) {
+                if (! is_array($rule)) {
+                    throw new RuntimeException('CDS rule catalog entry is invalid.');
+                }
+
+                foreach (['id', 'name', 'condition', 'impact'] as $field) {
+                    if (! is_string($rule[$field] ?? null) || trim($rule[$field]) === '') {
+                        throw new RuntimeException("CDS rule catalog entry is missing {$field}.");
+                    }
+                }
+            }
+        }
+
+        foreach ($groups as &$group) {
+            foreach ($group['rules'] as &$rule) {
+                foreach (['condition', 'impact'] as $field) {
+                    $resolvedText = preg_replace_callback(
+                        '/\{\{([a-zA-Z0-9_.]+)\}\}/',
+                        function (array $matches): string {
+                            $value = data_get($this->config, $matches[1]);
+
+                            if (! is_scalar($value)) {
+                                throw new RuntimeException("CDS rule catalog references missing configuration {$matches[1]}.");
+                            }
+
+                            return (string) $value;
+                        },
+                        $rule[$field]
+                    );
+
+                    if (! is_string($resolvedText)) {
+                        throw new RuntimeException('CDS rule catalog text could not be resolved.');
+                    }
+
+                    $rule[$field] = $resolvedText;
+                }
+            }
+        }
+        unset($group, $rule);
+
+        return $groups;
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function gastricTriggerFoods(): array
+    {
+        $triggerFoods = $this->configValue(['gastric', 'trigger_foods'], null);
+
+        if (
+            ! is_array($triggerFoods)
+            || ! array_is_list($triggerFoods)
+            || count(array_filter($triggerFoods, 'is_string')) !== count($triggerFoods)
+        ) {
+            throw new RuntimeException('CDS gastric trigger food configuration is invalid.');
+        }
+
+        return $triggerFoods;
+    }
+
+    /**
      * @return array<string, list<string>>
      */
     public function habitInputOptions(): array
@@ -671,10 +762,6 @@ class CdsEvaluatorService
             $rules[] = 'M-W3';
             $reasons[] = 'Pemakaian obat maag bebas rutin sebaiknya dibahas dengan tenaga kesehatan.';
         }
-
-        $counselingConfig = $this->configValue(['weekly', 'counseling'], []);
-        $counselingReferral = (int) ($weeklyCheckin['phq2'] ?? 0) >= (int) ($counselingConfig['phq2_min'] ?? 3)
-            || (int) ($weeklyCheckin['gad2'] ?? 0) >= (int) ($counselingConfig['gad2_min'] ?? 3);
 
         return [
             'level' => $level,

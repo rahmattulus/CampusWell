@@ -64,8 +64,8 @@ class CdsDemoSeederTest extends TestCase
             $mandiriCheckin->created_at->toDateString()
         );
         $this->assertSame('Rutin', $mandiriCheckin->otc_use);
-        $this->assertSame(0, $mandiriCheckin->phq2);
-        $this->assertSame(0, $mandiriCheckin->gad2);
+        $this->assertNull($mandiriCheckin->phq2);
+        $this->assertNull($mandiriCheckin->gad2);
         $this->actingAs($mandiriStudent)
             ->get(route('student.home'))
             ->assertOk()

@@ -10,6 +10,7 @@ use App\Models\CdsEvaluation;
 use App\Models\ConsultTicket;
 use App\Models\HabitLog;
 use App\Models\User;
+use App\Models\WeeklyCheckin;
 use App\Services\AlertPolicyService;
 use App\Services\CbrMatcherService;
 use App\Services\CdsEvaluatorService;
@@ -280,6 +281,18 @@ class HabitController extends Controller
             ->orderBy('date', 'desc')
             ->take(6)
             ->get();
+        $weeklyCheckin = WeeklyCheckin::query()
+            ->where('user_id', $user->id)
+            ->latest('created_at')
+            ->latest('id')
+            ->first();
+        $weeklyData = $weeklyCheckin === null ? null : [
+            'interference' => $weeklyCheckin->interference,
+            'otc_use' => $weeklyCheckin->otc_use,
+            'otc_improved' => $weeklyCheckin->otc_improved,
+            'phq2' => null,
+            'gad2' => null,
+        ];
 
         // Profil risiko
         $profile = $user->profile;
@@ -288,7 +301,8 @@ class HabitController extends Controller
         $evaluationResult = $evaluator->evaluate(
             array_merge($validated, ['date' => $todayDate]),
             $historyLogs->all(),
-            $profile
+            $profile,
+            $weeklyData
         );
         $evaluationResult = $cbrMatcher->evaluate(
             $evaluationResult,

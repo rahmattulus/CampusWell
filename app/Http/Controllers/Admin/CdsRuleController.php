@@ -27,57 +27,19 @@ class CdsRuleController extends Controller
 
         $activeConfig = CdsConfigVersion::orderByDesc('id')->first();
         $activeVersion = $activeConfig?->version ?? '2.2.0';
+        $ruleGroups = $evaluator->ruleGroups();
+        $editableConfig = $activeConfig?->config_json;
 
-        $ruleGroups = [
-            [
-                'domain' => 'Kelelahan & Kualitas Istirahat (Skor F)',
-                'badge' => 'FATIGUE',
-                'rules' => [
-                    [
-                        'id' => 'F-01',
-                        'name' => 'Durasi Tidur Kurang',
-                        'condition' => 'Durasi tidur < 6 jam atau tingkat kesegaran ≤ 2/5',
-                        'impact' => '+2 Skor F → Level Perhatian Mandiri',
-                    ],
-                    [
-                        'id' => 'F-02',
-                        'name' => 'Kelelahan Akumulatif & Stres Akademik',
-                        'condition' => 'Tidur < 5 jam disertai stres ≥ 4/5 atau keluhan lelah berat',
-                        'impact' => '+3 Skor F → Level Perlu Perhatian (Modal Alert)',
-                    ],
-                    [
-                        'id' => 'F-K1',
-                        'name' => 'Pola Begadang Beruntun',
-                        'condition' => 'Tidur < 6 jam selama ≥ 3 hari dalam 7 hari terakhir',
-                        'impact' => 'Eskalasi prioritas saran istirahat & manajemen beban',
-                    ],
-                ],
-            ],
-            [
-                'domain' => 'Gangguan Asam Lambung / Dispepsia (Skor M)',
-                'badge' => 'GASTRIC',
-                'rules' => [
-                    [
-                        'id' => 'M-01',
-                        'name' => 'Pola Makan Tidak Teratur / Pemicu Ringan',
-                        'condition' => 'Frekuensi makan < 2x/hari atau konsumsi pedas/kafein tinggi',
-                        'impact' => '+2 Skor M → Level Perhatian Mandiri',
-                    ],
-                    [
-                        'id' => 'M-02',
-                        'name' => 'Gejala Lambung Signifikan',
-                        'condition' => 'Keluhan perih/mual/heartburn dengan keparahan ≥ 3/5',
-                        'impact' => '+4 Skor M → Level Perlu Perhatian (Rekomendasi Konsultasi)',
-                    ],
-                    [
-                        'id' => 'M-K1',
-                        'name' => 'Kombinasi Pemicu & Kebiasaan Rebahan',
-                        'condition' => 'Makan < 2 jam sebelum tidur + riwayat maag/GERD (P1)',
-                        'impact' => '+2 Skor M tambahan & edukasi pencegahan refluks',
-                    ],
-                ],
-            ],
-        ];
+        if (! is_array($editableConfig)) {
+            $editableConfig = json_decode(
+                file_get_contents(config_path('cds_config.json')),
+                true,
+                512,
+                JSON_THROW_ON_ERROR
+            );
+        }
+
+        $editableConfig['rule_catalog'] ??= $ruleGroups;
 
         $safetyRules = $evaluator->safetyRules();
 
@@ -101,8 +63,8 @@ class CdsRuleController extends Controller
             'safetyRules' => $safetyRules,
             'alertPolicy' => $alertPolicy->policySummary(),
             'configJson' => json_encode(
-                $activeConfig?->config_json ?? json_decode(file_get_contents(config_path('cds_config.json')), true),
-                JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+                $editableConfig,
+                JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR
             ),
             'learningCases' => $learningCases,
             'ruleStats' => $ruleStats,
@@ -140,10 +102,17 @@ class CdsRuleController extends Controller
             ]);
         }
 
+        if (! is_array($config['rule_catalog'] ?? null)) {
+            throw ValidationException::withMessages([
+                'config_json' => 'Konfigurasi wajib menyertakan matriks aturan CDS.',
+            ]);
+        }
+
         try {
             $evaluator = new CdsEvaluatorService($config);
             $evaluator->habitInputOptions();
             $evaluator->safetyTexts();
+            $evaluator->ruleGroups();
         } catch (\RuntimeException $exception) {
             throw ValidationException::withMessages([
                 'config_json' => 'Konfigurasi tidak memenuhi kontrak CDS yang diperlukan.',

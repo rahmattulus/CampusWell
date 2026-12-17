@@ -107,7 +107,7 @@
                                 <div class="min-w-0">
                                     <h3 class="text-sm font-semibold text-ink truncate">{{ $doc->user->name }}</h3>
                                     <p class="text-xs text-ink-mute truncate">{{ $doc->specialization }}</p>
-                                    <span class="text-[11px] text-ink-soft block mt-0.5">{{ $doc->practice_schedule }}</span>
+                                    <span class="text-[11px] text-ink-soft block mt-0.5">{{ $doc->practiceScheduleSummary() }}</span>
                                 </div>
                             </div>
 
@@ -130,7 +130,7 @@
                                     name: {{ \Illuminate\Support\Js::from($doc->user->name) }},
                                     specialization: {{ \Illuminate\Support\Js::from($doc->specialization) }},
                                     is_online: {{ $doc->is_online ? 'true' : 'false' }},
-                                    practice_schedule: {{ \Illuminate\Support\Js::from($doc->practice_schedule) }}
+                                    practice_schedule: {{ \Illuminate\Support\Js::from($doc->practiceScheduleSummary()) }}
                                 })"
                             >
                                 <i data-lucide="message-square" class="w-3.5 h-3.5" aria-hidden="true"></i>

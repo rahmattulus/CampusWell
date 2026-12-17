@@ -81,10 +81,23 @@ class DashboardController extends Controller
             ->latest('created_at')
             ->latest('id')
             ->first();
+        $latestWeightSafety = BodyWeight::query()
+            ->where('user_id', $user->id)
+            ->whereNotNull('safety')
+            ->whereDate('recorded_on', '<=', $today)
+            ->latest('recorded_on')
+            ->latest('id')
+            ->first(['safety', 'recorded_on']);
         $bodyWeightReferenceAt = $latestBodyWeight?->created_at ?? $user->created_at;
         $bodyWeightDue = $bodyWeightReferenceAt !== null
             && $bodyWeightReferenceAt->lte(Carbon::now()->subDays(7));
         $counselingReferral = (bool) session('counseling_referral', false);
+        $safetyEvaluation = session('safety_evaluation');
+        $safetyEvaluation = is_array($safetyEvaluation)
+            && ($safetyEvaluation['safety']['triggered'] ?? false)
+            ? $safetyEvaluation
+            : null;
+        $foodTriggerCategories = $evaluator->gastricTriggerFoods();
 
         // 3. Profil risiko
         $profile = $user->profile;
@@ -129,8 +142,33 @@ class DashboardController extends Controller
             ->whereDate('date', '<=', $today)
             ->orderByDesc('date')
             ->orderByDesc('id')
-            ->first(['safety']);
+            ->first(['safety', 'date']);
         $safetyBanner = $latestSafetyEvaluation?->safety ?? [];
+
+        if ($latestWeightSafety !== null) {
+            if (
+                $latestSafetyEvaluation === null
+                || $latestWeightSafety->recorded_on->gt($latestSafetyEvaluation->date)
+            ) {
+                $safetyBanner = $latestWeightSafety->safety ?? [];
+            } elseif ($latestWeightSafety->recorded_on->equalTo($latestSafetyEvaluation->date)) {
+                $evaluationFlags = $safetyBanner['red_flags'] ?? [];
+                $weightFlags = $latestWeightSafety->safety['red_flags'] ?? [];
+                $urgencies = [
+                    $safetyBanner['urgency'] ?? null,
+                    $latestWeightSafety->safety['urgency'] ?? null,
+                ];
+                $safetyBanner = [
+                    'triggered' => (bool) ($safetyBanner['triggered'] ?? false)
+                        || (bool) ($latestWeightSafety->safety['triggered'] ?? false),
+                    'urgency' => in_array('URGENT', $urgencies, true)
+                        ? 'URGENT'
+                        : ($latestWeightSafety->safety['urgency'] ?? $safetyBanner['urgency'] ?? null),
+                    'red_flags' => array_values(array_unique(array_merge($evaluationFlags, $weightFlags))),
+                ];
+            }
+        }
+
         $safetyBannerText = null;
 
         if ($safetyBanner['triggered'] ?? false) {
@@ -212,6 +250,8 @@ class DashboardController extends Controller
             'latestBodyWeight',
             'bodyWeightDue',
             'counselingReferral',
+            'safetyEvaluation',
+            'foodTriggerCategories',
             'profile',
             'derived',
             'onlineDoctors'

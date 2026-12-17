@@ -5,10 +5,6 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Filesystem\FilesystemAdapter;
-
-
 
 class Doctor extends Model
 {
@@ -49,11 +45,8 @@ class Doctor extends Model
             return null;
         }
 
-        return asset('storage/' . ltrim($this->photo_path, '/'));
+        return asset('storage/'.ltrim($this->photo_path, '/'));
     }
-
-
-
 
     /**
      * @return array<string, string>
@@ -65,7 +58,7 @@ class Doctor extends Model
         if (is_array($decoded)) {
             return array_filter(
                 $decoded,
-                static fn(mixed $value, mixed $day): bool => is_string($day)
+                static fn (mixed $value, mixed $day): bool => is_string($day)
                     && is_string($value)
                     && in_array($day, ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'], true),
                 ARRAY_FILTER_USE_BOTH
@@ -96,5 +89,23 @@ class Doctor extends Model
         }
 
         return $schedule;
+    }
+
+    public function practiceScheduleSummary(): string
+    {
+        $schedule = array_filter(
+            $this->practiceScheduleMap(),
+            static fn (string $hours): bool => $hours !== 'Libur'
+        );
+
+        if ($schedule === []) {
+            return $this->practice_schedule
+                ? (string) $this->practice_schedule
+                : 'Jadwal belum tersedia';
+        }
+
+        return collect($schedule)
+            ->map(fn (string $hours, string $day): string => "{$day}: {$hours}")
+            ->implode(', ');
     }
 }

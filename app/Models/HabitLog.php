@@ -34,16 +34,16 @@ class HabitLog extends Model
             'date' => 'date',
             'sleep_hours' => 'float',
             'meal_freq' => 'integer',
-            'food_categories' => 'array',
+            'food_categories' => 'encrypted:array',
             'late_eating_hours' => 'integer',
             'stress_level' => 'integer',
-            'complaints' => 'array',
+            'complaints' => 'encrypted:array',
             'freshness' => 'integer',
             'severity' => 'integer',
-            'daily_flags' => 'array',
-            'complaint_detail' => 'array',
-            'infection_hints' => 'array',
-            'red_flags' => 'array',
+            'daily_flags' => 'encrypted:array',
+            'complaint_detail' => 'encrypted:array',
+            'infection_hints' => 'encrypted:array',
+            'red_flags' => 'encrypted:array',
         ];
     }
 

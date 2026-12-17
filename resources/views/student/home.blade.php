@@ -381,17 +381,10 @@
                                         <option value="Tidak">Tidak</option>
                                     </select>
                                 </label>
-                                <!-- <div class="grid grid-cols-2 gap-2">
-                                    <label class="text-xs font-semibold text-ink">
-                                        K4. PHQ-2
-                                        <input name="phq2" type="number" min="0" max="6" required class="mt-1 w-full h-10 rounded-control border border-line bg-surface px-3 text-xs">
-                                    </label>
-                                    <label class="text-xs font-semibold text-ink">
-                                        K5. GAD-2
-                                        <input name="gad2" type="number" min="0" max="6" required class="mt-1 w-full h-10 rounded-control border border-line bg-surface px-3 text-xs">
-                                    </label>
-                                </div> -->
                             </div>
+                            <p class="text-[11px] leading-relaxed text-ink-mute">
+                                Instrumen PHQ-2 dan GAD-2 belum diaktifkan karena versi bahasa Indonesia tervalidasi dan rujukan konseling belum dikonfirmasi.
+                            </p>
                             <div class="flex flex-wrap gap-2">
                                 <button type="submit" class="h-10 rounded-full bg-ink px-4 text-xs font-semibold text-white">Simpan check-in</button>
                                 <button
@@ -624,7 +617,7 @@
                                         ></button>
                                     </template>
                                 </div>
-                                <p class="text-[10px] text-ink-mute">Kategori yang bukan pemicu tetap dicatat sebagai konteks.</p>
+                                <p class="text-[10px] text-ink-mute">Kategori pemicu yang dihitung: {{ implode(', ', $foodTriggerCategories) }}. Kategori lain tetap dicatat tanpa menambah skor.</p>
                                 <p x-show="fieldError('food_categories')" x-text="fieldError('food_categories')" class="text-[11px] text-status-risk-fg"></p>
                             </div>
 
@@ -1170,7 +1163,7 @@
             return {
                 formModalOpen: false,
                 resultModalOpen: false,
-                safetyScreenOpen: false,
+                safetyScreenOpen: {{ $safetyEvaluation !== null ? 'true' : 'false' }},
                 isSubmitting: false,
                 errorMessage: '',
                 alertErrorMessage: '',
@@ -1223,7 +1216,7 @@
                     red_flags: {{ \Illuminate\Support\Js::from($habitRedFlags) }},
                 },
                 fieldErrors: {},
-                evaluationResult: {{ \Illuminate\Support\Js::from($todayEvaluation ? [
+                evaluationResult: {{ \Illuminate\Support\Js::from($safetyEvaluation ?? ($todayEvaluation ? [
                     'final_level' => $todayEvaluation->final_level,
                     'fatigue_score' => $todayEvaluation->fatigue_score,
                     'fatigue_level' => $todayEvaluation->fatigue_level,
@@ -1235,8 +1228,14 @@
                     'safety' => $todayEvaluation->safety ?? [],
                     'ui' => $todayEvaluation->ui ?? [],
                     'cooldown_suppressed' => $todayEvaluation->cooldown_suppressed,
-                ] : null) }},
+                ] : null)) }},
                 safetyTexts: {{ \Illuminate\Support\Js::from($safetyTexts) }},
+
+                init() {
+                    if (this.safetyScreenOpen) {
+                        document.body.classList.add('overflow-hidden');
+                    }
+                },
 
                 get safetyContent() {
                     return this.safetyTexts[this.evaluationResult?.safety?.urgency] || {};

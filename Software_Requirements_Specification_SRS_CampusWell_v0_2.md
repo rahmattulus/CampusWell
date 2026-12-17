@@ -150,6 +150,8 @@ Aplikasi web satu codebase **Laravel (Blade + Alpine.js; Livewire opsional)** de
 | FR-WKL-04 | Skor PHQ-2 ≥ 3 atau GAD-2 ≥ 3 hanya menampilkan kartu arahan ke layanan konseling kampus dan masuk konteks dokter (dengan persetujuan); tidak mengubah level dan tidak menyimpulkan kondisi jiwa. Fitur hanya dinyalakan setelah rujukan konseling nyata tersedia | P1 |
 | FR-WKL-05 | Mahasiswa dapat mengisi berat badan mingguan (opsional), dengan kartu/form tersedia setiap ≥ 7 hari sejak pencatatan terakhir atau sejak akun dibuat untuk pencatatan pertama; penurunan ≥ 5% terhadap entri terawal dalam 180 hari memicu tanda bahaya RF-05; antarmuka tidak menampilkan target atau kategori berat badan | P2 |
 
+**Status implementasi:** K1–K3 dan aturan M-W1/M-W2/M-W3 aktif. K4/K5 tidak ditampilkan dan endpoint menolak pengiriman skor sampai instrumen bahasa Indonesia tervalidasi serta rujukan konseling nyata dikonfirmasi; skor lama tidak digunakan dalam evaluasi harian.
+
 ### 3.7 Tampilan Hasil dan Edukasi (ALR)
 
 | ID | Kebutuhan | Prio |
@@ -277,6 +279,8 @@ Semua lalu lintas melalui HTTPS. Pembaruan chat memakai permintaan berkala (poll
 | NFR-09 | Auditabilitas | Setiap evaluasi `PERLU_PERHATIAN`, setiap tanda bahaya, dan setiap akses rekam medis tercatat dengan waktu dan pelaku |
 | NFR-10 | Beban alert | Rata-rata modal `PERLU_PERHATIAN` kurang dari 1 per pengguna per minggu sebagai titik awal pemantauan; metrik tersedia di dashboard admin (nilai dikalibrasi saat uji coba) |
 
+**Status privasi implementasi:** Jawaban check-in, detail habit, pesan, rekam medis, fitur/diagnosis kasus CBR, serta payload rincian evaluasi dan audit dienkripsi di tingkat kolom. `final_level`, skor F/M, dan `rule_ids` tetap tersimpan plaintext karena dipakai untuk filter dan dashboard; pembatasan akses aplikasi tetap berlaku.
+
 ## 6. Model Data (Entitas Utama)
 
 | Entitas | Atribut penting |
@@ -284,18 +288,18 @@ Semua lalu lintas melalui HTTPS. Pembaruan chat memakai permintaan berkala (poll
 | `users` | id, role, nim, email, password\_hash, nama, status\_verifikasi |
 | `user_profiles` | user\_id, p1, p2, p3, p5, p6, p7, profil klinis lengkap C1–C9 (dienkripsi), consent\_at, consent\_clinical\_at |
 | `doctors` | user\_id, jadwal praktik, status (online/offline) |
-| `habit_logs` | id, user\_id, tanggal (unik per user), sleep\_hours, meal\_freq, food\_categories, late\_eating\_hours (nullable), stress\_level, complaints (array), severity, freshness, daily\_flags, complaint\_detail (JSON), infection\_hints (JSON), red\_flags (JSON) |
+| `habit_logs` | id, user\_id, tanggal (unik per user), sleep\_hours, meal\_freq, food\_categories, late\_eating\_hours (nullable), stress\_level, complaints, severity, freshness, daily\_flags, complaint\_detail, infection\_hints, red\_flags — `food_categories`, `complaints`, `daily_flags`, `complaint_detail`, `infection_hints`, dan `red_flags` dienkripsi |
 | `complaint_episodes` | user\_id, started\_on, ended\_on, duration\_band |
-| `weekly_checkins` | user\_id, week\_start, interference, otc\_use, otc\_improved, phq2, gad2 |
-| `body_weights` | user\_id, recorded\_on, weight\_kg |
-| `cds_evaluations` | id, habit\_log\_id, final\_level, alerts (JSON), skor F dan M, safety (JSON), ui (JSON), acute\_hint, hasil CBR, rules\_version, cooldown\_suppressed, created\_at |
+| `weekly_checkins` | user\_id, week\_start, interference, otc\_use, otc\_improved, phq2, gad2 (semua jawaban dienkripsi) |
+| `body_weights` | user\_id, recorded\_on, weight\_kg dan payload safety (terenkripsi) |
+| `cds_evaluations` | id, habit\_log\_id, final\_level, skor F dan M, rule\_ids, alerts/reasons/safety/ui/hasil CBR (payload rincian terenkripsi), acute\_hint, rules\_version, cooldown\_suppressed, created\_at |
 | `alert_states` | user\_id, type, active, last\_modal\_score, below\_days, snooze\_until, dismissals |
 | `consult_tickets` | id, student\_id, doctor\_id, source, evaluation\_id, status, consent\_share\_data, consent\_share\_profile, timestamps |
-| `chat_messages` | id, ticket\_id, sender\_id, isi, created\_at |
-| `medical_records` | id, ticket\_id, diagnosis\_akhir, catatan, rekomendasi, learning\_flag |
-| `cds_cases` | case\_id, source, status (pending\_review/approved/rejected), features, outcome, expert\_label, validated\_by, rules\_version |
+| `chat_messages` | id, ticket\_id, sender\_id, isi (terenkripsi), created\_at |
+| `medical_records` | id, ticket\_id, diagnosis\_akhir/catatan/rekomendasi (terenkripsi), learning\_flag |
+| `cds_cases` | case\_id, source, status (pending\_review/approved/rejected), features, diagnosis dokter, expert\_label (semuanya terenkripsi), outcome, validated\_by, rules\_version |
 | `cds_config_versions` | version, config\_json, changed\_by, created\_at |
-| `audit_logs` | id, actor\_id, aksi, objek, waktu |
+| `audit_logs` | id, actor\_id, aksi, objek, details (terenkripsi), waktu |
 
 ## 7. Status Tiket Konsultasi
 

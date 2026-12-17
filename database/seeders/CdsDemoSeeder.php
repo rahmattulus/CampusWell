@@ -210,8 +210,8 @@ class CdsDemoSeeder extends Seeder
      *         interference: string,
      *         otc_use: string,
      *         otc_improved: ?string,
-     *         phq2: int,
-     *         gad2: int
+     *         phq2: ?int,
+     *         gad2: ?int
      *     }
      * }>
      */
@@ -242,8 +242,8 @@ class CdsDemoSeeder extends Seeder
                     'interference' => '0',
                     'otc_use' => 'Rutin',
                     'otc_improved' => null,
-                    'phq2' => 0,
-                    'gad2' => 0,
+                    'phq2' => null,
+                    'gad2' => null,
                 ],
             ],
             [

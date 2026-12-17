@@ -5,9 +5,12 @@ namespace Tests\Feature;
 use App\Models\CdsCase;
 use App\Models\ConsultTicket;
 use App\Models\Doctor;
+use App\Models\HabitLog;
+use App\Models\MedicalRecord;
 use App\Models\User;
 use App\Models\UserProfile;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class DoctorPhaseCoverageTest extends TestCase
@@ -102,6 +105,17 @@ class DoctorPhaseCoverageTest extends TestCase
             'ticket_number' => 'TKT-ACTIVE',
             'status' => 'active',
         ]);
+        HabitLog::create([
+            'user_id' => $student->id,
+            'date' => now()->toDateString(),
+            'sleep_hours' => 7,
+            'meal_freq' => 3,
+            'food_categories' => ['Netral'],
+            'late_eating_hours' => 3,
+            'stress_level' => 2,
+            'complaints' => ['perih'],
+            'freshness' => 4,
+        ]);
 
         $this->actingAs($doctor)
             ->post(route('doctor.consultation.close', $activeTicket), $this->closePayload())
@@ -114,12 +128,90 @@ class DoctorPhaseCoverageTest extends TestCase
             'doctor_id' => $doctor->id,
             'student_id' => $student->id,
         ]);
-        $this->assertDatabaseHas('cds_cases', [
-            'case_id' => 'CONS-'.$activeTicket->ticket_number,
-            'source' => 'consultation',
-            'status' => 'pending_review',
-            'outcome' => 'NORMAL',
-            'doctor_diagnosis' => 'Dispepsia',
+        $medicalRecord = MedicalRecord::where('ticket_id', $activeTicket->id)->firstOrFail();
+        $this->assertStringContainsString('anamnesis', $medicalRecord->clinical_notes);
+        $this->assertFalse(str_contains(
+            (string) DB::table('medical_records')->where('id', $medicalRecord->id)->value('clinical_notes'),
+            'anamnesis'
+        ));
+        $cdsCase = CdsCase::query()
+            ->where('case_id', 'CONS-'.$activeTicket->ticket_number)
+            ->firstOrFail();
+        $this->assertSame('consultation', $cdsCase->source);
+        $this->assertSame('pending_review', $cdsCase->status);
+        $this->assertSame('NORMAL', $cdsCase->outcome);
+        $this->assertSame('Dispepsia', $cdsCase->doctor_diagnosis);
+        $this->assertFalse(str_contains(
+            (string) DB::table('cds_cases')->where('id', $cdsCase->id)->value('doctor_diagnosis'),
+            'Dispepsia'
+        ));
+    }
+
+    public function test_doctor_cannot_create_a_cbr_case_from_an_empty_timeline(): void
+    {
+        $doctor = $this->createDoctor();
+        $student = User::factory()->create([
+            'role' => 'student',
+            'verification_status' => 'verified',
+        ]);
+        $ticket = $this->createTicket($student, $doctor, [
+            'ticket_number' => 'TKT-NO-HISTORY',
+            'status' => 'active',
+        ]);
+
+        $this->actingAs($doctor)
+            ->post(route('doctor.consultation.close', $ticket), $this->closePayload())
+            ->assertRedirect(route('doctor.consultation.show', $ticket))
+            ->assertSessionHas('success', 'Sesi ditutup, tetapi kasus tidak dikirim untuk pembelajaran karena tidak ada catatan harian.');
+
+        $this->assertSame('closed', $ticket->fresh()->status);
+        $this->assertDatabaseHas('medical_records', [
+            'ticket_id' => $ticket->id,
+            'learning_flag' => false,
+        ]);
+        $this->assertDatabaseMissing('cds_cases', [
+            'case_id' => 'CONS-'.$ticket->ticket_number,
+        ]);
+    }
+
+    public function test_doctor_does_not_create_a_cbr_case_without_ticket_data_consent(): void
+    {
+        $doctor = $this->createDoctor();
+        $student = User::factory()->create([
+            'role' => 'student',
+            'verification_status' => 'verified',
+        ]);
+        $ticket = $this->createTicket($student, $doctor, [
+            'ticket_number' => 'TKT-NO-CONSENT',
+            'status' => 'active',
+            'consent_share_data' => false,
+        ]);
+        HabitLog::create([
+            'user_id' => $student->id,
+            'date' => now()->toDateString(),
+            'sleep_hours' => 7,
+            'meal_freq' => 3,
+            'food_categories' => ['Netral'],
+            'late_eating_hours' => 3,
+            'stress_level' => 2,
+            'complaints' => ['perih'],
+            'freshness' => 4,
+        ]);
+
+        $this->actingAs($doctor)
+            ->post(route('doctor.consultation.close', $ticket), $this->closePayload())
+            ->assertRedirect(route('doctor.consultation.show', $ticket))
+            ->assertSessionHas(
+                'success',
+                'Sesi ditutup, tetapi kasus tidak dikirim untuk pembelajaran karena persetujuan berbagi data tidak diberikan.'
+            );
+
+        $this->assertDatabaseHas('medical_records', [
+            'ticket_id' => $ticket->id,
+            'learning_flag' => false,
+        ]);
+        $this->assertDatabaseMissing('cds_cases', [
+            'case_id' => 'CONS-'.$ticket->ticket_number,
         ]);
     }
 
@@ -270,7 +362,8 @@ class DoctorPhaseCoverageTest extends TestCase
             ->assertOk()
             ->assertSee('Data sintetis — bukan data klinis')
             ->assertSee('Label sintetis (demo)')
-            ->assertSeeText('Diagnosis dokter: Dispepsia')
+            ->assertSeeText('Diagnosis Dokter')
+            ->assertSeeText('Dispepsia')
             ->assertSee('Klasifikasi hasil skrining setelah tinjauan dokter')
             ->assertSee('Pilih klasifikasi skrining');
     }

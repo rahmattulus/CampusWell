@@ -10,6 +10,7 @@ use App\Models\UserProfile;
 use App\Models\WeeklyCheckin;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class WeeklyCheckinAndWeightTest extends TestCase
@@ -71,6 +72,92 @@ class WeeklyCheckinAndWeightTest extends TestCase
             ->assertSee('Check-in mingguan');
     }
 
+    public function test_weekly_checkin_is_usable_without_unvalidated_phq_and_gad_scores(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-16 12:00:00'));
+        $this->student->forceFill(['created_at' => Carbon::now()->subDays(8)])->save();
+
+        $this->actingAs($this->student)
+            ->get(route('student.home'))
+            ->assertOk()
+            ->assertSee('Instrumen PHQ-2 dan GAD-2 belum diaktifkan')
+            ->assertSee('Kategori pemicu yang dihitung: Pedas, Asam, High-Caffeine, Alkohol.')
+            ->assertDontSee('name="phq2"', false)
+            ->assertDontSee('name="gad2"', false);
+
+        $this->actingAs($this->student)
+            ->postJson(route('student.weekly-checkins.store'), [
+                'interference' => '0',
+                'otc_use' => 'Tidak',
+                'otc_improved' => '',
+            ])
+            ->assertOk()
+            ->assertJsonPath('counseling_referral', false);
+
+        $this->assertDatabaseHas('weekly_checkins', [
+            'user_id' => $this->student->id,
+            'phq2' => null,
+            'gad2' => null,
+        ]);
+    }
+
+    public function test_daily_log_resave_uses_the_saved_weekly_checkin_answers(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-16 12:00:00'));
+
+        foreach (['2026-12-14', '2026-12-15'] as $date) {
+            HabitLog::create([
+                'user_id' => $this->student->id,
+                'date' => $date,
+                'sleep_hours' => 7,
+                'meal_freq' => 3,
+                'food_categories' => ['Netral'],
+                'late_eating_hours' => 3,
+                'stress_level' => 2,
+                'complaints' => ['perih'],
+                'freshness' => 4,
+            ]);
+        }
+
+        $this->actingAs($this->student)
+            ->postJson(route('student.weekly-checkins.store'), [
+                'interference' => '0',
+                'otc_use' => 'Rutin',
+                'otc_improved' => 'Belum',
+            ])
+            ->assertOk();
+
+        $this->assertSame(
+            'Belum',
+            WeeklyCheckin::where('user_id', $this->student->id)->firstOrFail()->otc_improved
+        );
+
+        $this->actingAs($this->student)
+            ->postJson(route('student.habit-logs.store'), [
+                'sleep_hours' => 7,
+                'meal_freq' => 3,
+                'food_categories' => ['Netral'],
+                'late_eating_hours' => 3,
+                'stress_level' => 2,
+                'complaints' => ['tidak_ada'],
+                'freshness' => 4,
+            ])
+            ->assertOk()
+            ->assertJsonPath('evaluation.rules_triggered.0', 'M-W2');
+
+        $savedLog = HabitLog::where('user_id', $this->student->id)
+            ->whereDate('date', '2026-12-16')
+            ->firstOrFail();
+        $this->assertSame(['Netral'], $savedLog->food_categories);
+        $storedCategories = (string) DB::table('habit_logs')->where('id', $savedLog->id)->value('food_categories');
+        $this->assertFalse(str_contains($storedCategories, 'Netral'));
+
+        $this->assertSame(
+            'M-W2',
+            CdsEvaluation::where('user_id', $this->student->id)->firstOrFail()->rule_ids[0]
+        );
+    }
+
     public function test_new_student_does_not_see_body_weight_card_until_seven_days_after_registration(): void
     {
         $this->travelTo(Carbon::parse('2026-12-16 12:00:00'));
@@ -121,36 +208,9 @@ class WeeklyCheckinAndWeightTest extends TestCase
             ->assertSee('Berat badan mingguan');
     }
 
-    public function test_weekly_checkin_applies_m_w2_and_counseling_referral(): void
+    public function test_weekly_checkin_rejects_unvalidated_phq_and_gad_scores(): void
     {
-        Carbon::setTestNow(Carbon::parse('2026-12-15 12:00:00'));
-
-        foreach ([13, 14] as $day) {
-            HabitLog::create([
-                'user_id' => $this->student->id,
-                'date' => Carbon::parse("2026-12-{$day}"),
-                'sleep_hours' => 7,
-                'meal_freq' => 3,
-                'food_categories' => ['Netral'],
-                'late_eating_hours' => 3,
-                'stress_level' => 2,
-                'complaints' => ['perih'],
-                'freshness' => 4,
-            ]);
-        }
-
-        HabitLog::create([
-            'user_id' => $this->student->id,
-            'date' => Carbon::today(),
-            'sleep_hours' => 7,
-            'meal_freq' => 3,
-            'food_categories' => ['Netral'],
-            'late_eating_hours' => 3,
-            'stress_level' => 2,
-            'complaints' => ['tidak_ada'],
-            'freshness' => 4,
-        ]);
-
+        $this->travelTo(Carbon::parse('2026-12-15 12:00:00'));
         $this->actingAs($this->student)
             ->postJson(route('student.weekly-checkins.store'), [
                 'interference' => '0',
@@ -159,28 +219,17 @@ class WeeklyCheckinAndWeightTest extends TestCase
                 'phq2' => 3,
                 'gad2' => 0,
             ])
-            ->assertOk()
-            ->assertJsonPath('evaluation.rules_triggered.0', 'M-W2')
-            ->assertJsonPath('evaluation.counseling_referral', true);
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['phq2', 'gad2']);
 
-        $this->assertDatabaseHas('weekly_checkins', [
+        $this->assertDatabaseMissing('weekly_checkins', [
             'user_id' => $this->student->id,
         ]);
-        $this->assertSame(
-            '2026-12-14',
-            WeeklyCheckin::where('user_id', $this->student->id)
-                ->firstOrFail()
-                ->week_start
-                ->toDateString()
-        );
-        $this->assertSame('PERLU_PERHATIAN', CdsEvaluation::where('user_id', $this->student->id)->firstOrFail()->final_level);
-
-        Carbon::setTestNow();
     }
 
     public function test_weight_drop_triggers_rf_05_and_is_not_exposed_as_bmi(): void
     {
-        Carbon::setTestNow(Carbon::parse('2026-12-15 12:00:00'));
+        $this->travelTo(Carbon::parse('2026-12-15 12:00:00'));
 
         $this->actingAs($this->student)
             ->postJson(route('student.body-weights.store'), [
@@ -197,16 +246,55 @@ class WeeklyCheckinAndWeightTest extends TestCase
             ->assertOk()
             ->assertJsonPath('safety.triggered', true)
             ->assertJsonPath('safety.red_flags.0', 'RF-05')
+            ->assertJsonPath('safety_screen', true)
             ->assertJsonMissing(['bmi']);
 
+        $safetyWeight = BodyWeight::where('user_id', $this->student->id)
+            ->whereDate('recorded_on', '2026-12-15')
+            ->firstOrFail();
+        $this->assertSame(['RF-05'], $safetyWeight->safety['red_flags']);
+        $storedSafety = (string) DB::table('body_weights')->where('id', $safetyWeight->id)->value('safety');
+        $this->assertFalse(str_contains($storedSafety, 'RF-05'));
+        $this->assertDatabaseHas('audit_logs', [
+            'actor_id' => $this->student->id,
+            'action' => 'SAFETY_RED_FLAG_TRIGGERED',
+            'object_type' => 'body_weights',
+            'object_id' => $safetyWeight->id,
+        ]);
+
         $this->assertSame(
-            '66.00',
+            '66',
             BodyWeight::where('user_id', $this->student->id)
                 ->whereDate('recorded_on', '2026-12-15')
-                ->value('weight_kg')
+                ->firstOrFail()
+                ->weight_kg
         );
+        $storedWeight = (string) DB::table('body_weights')->where('id', $safetyWeight->id)->value('weight_kg');
+        $this->assertFalse(str_contains($storedWeight, '66.00'));
+    }
 
-        Carbon::setTestNow();
+    public function test_weight_red_flag_opens_the_full_safety_screen_after_form_redirect(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-15 12:00:00'));
+        BodyWeight::create([
+            'user_id' => $this->student->id,
+            'recorded_on' => '2026-06-18',
+            'weight_kg' => 70,
+        ]);
+
+        $this->from(route('student.home'))
+            ->actingAs($this->student)
+            ->post(route('student.body-weights.store'), [
+                'weight_kg' => 66,
+                'recorded_on' => '2026-12-15',
+            ])
+            ->assertRedirect(route('student.home'))
+            ->assertSessionHas('safety_evaluation.safety.red_flags', ['RF-05']);
+
+        $this->get(route('student.home'))
+            ->assertOk()
+            ->assertSee('safetyScreenOpen: true', false)
+            ->assertSee('Berat badan turun memenuhi ambang tanda bahaya.');
     }
 
     private function createWeeklyCheckinAt(Carbon $submittedAt): void

@@ -23,6 +23,7 @@ class ChatMessage extends Model
     protected function casts(): array
     {
         return [
+            'message' => 'encrypted',
             'is_read' => 'boolean',
             'created_at' => 'datetime',
         ];
@@ -38,4 +39,3 @@ class ChatMessage extends Model
         return $this->belongsTo(User::class, 'sender_id');
     }
 }
-

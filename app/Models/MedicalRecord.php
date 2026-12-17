@@ -22,6 +22,8 @@ class MedicalRecord extends Model
     protected function casts(): array
     {
         return [
+            'clinical_notes' => 'encrypted',
+            'recommendations' => 'encrypted',
             'learning_flag' => 'boolean',
         ];
     }
@@ -41,4 +43,3 @@ class MedicalRecord extends Model
         return $this->belongsTo(User::class, 'student_id');
     }
 }
-

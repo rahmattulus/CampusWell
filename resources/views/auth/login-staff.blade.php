@@ -52,26 +52,6 @@
             </x-button>
         </form>
 
-        <!-- Quick Demo Fill -->
-        <div class="pt-4 border-t border-line" x-data="{
-            fill(email, pass) {
-                document.getElementById('email').value = email;
-                document.getElementById('password').value = pass;
-            }
-        }">
-            <p class="text-[11px] font-semibold text-ink-mute uppercase tracking-wider mb-2 text-center">Akun Demo Staf:</p>
-            <div class="grid grid-cols-2 gap-2 text-center">
-                <button type="button" @click="fill('dr.sarah@campuswell.ac.id', 'password')" 
-                    class="p-2 rounded-lg bg-surface-soft border border-line text-[11px] text-ink font-semibold hover:bg-lavender transition-colors">
-                    dr. Sarah (Dokter)
-                </button>
-                <button type="button" @click="fill('admin@campuswell.ac.id', 'password')" 
-                    class="p-2 rounded-lg bg-surface-soft border border-line text-[11px] text-ink font-semibold hover:bg-sky transition-colors">
-                    Admin IT
-                </button>
-            </div>
-        </div>
-
         <!-- Back to Student Login -->
         <div class="text-center pt-2 text-xs text-ink-mute">
             <span>Bukan staf klinik?</span>

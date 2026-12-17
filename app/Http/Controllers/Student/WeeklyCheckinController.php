@@ -24,13 +24,13 @@ class WeeklyCheckinController extends Controller
             'interference' => ['required', 'in:0,1-2,>=3'],
             'otc_use' => ['required', 'in:Tidak,Kadang,Rutin'],
             'otc_improved' => ['nullable', 'in:Ya,Belum,Tidak'],
-            'phq2' => ['required', 'integer', 'min:0', 'max:6'],
-            'gad2' => ['required', 'integer', 'min:0', 'max:6'],
+            'phq2' => ['prohibited'],
+            'gad2' => ['prohibited'],
         ], [
             'interference.required' => 'Pilih seberapa sering keluhan mengganggu aktivitas.',
             'otc_use.required' => 'Pilih pemakaian obat maag bebas.',
-            'phq2.required' => 'Isi skor PHQ-2.',
-            'gad2.required' => 'Isi skor GAD-2.',
+            'phq2.prohibited' => 'PHQ-2 belum dapat diisi karena instrumen tervalidasi belum dikonfigurasi.',
+            'gad2.prohibited' => 'GAD-2 belum dapat diisi karena instrumen tervalidasi belum dikonfigurasi.',
         ]);
 
         if ($validated['otc_use'] === 'Rutin' && ! isset($validated['otc_improved'])) {
@@ -49,8 +49,8 @@ class WeeklyCheckinController extends Controller
                 'interference' => $validated['interference'],
                 'otc_use' => $validated['otc_use'],
                 'otc_improved' => $validated['otc_improved'] ?? null,
-                'phq2' => $validated['phq2'],
-                'gad2' => $validated['gad2'],
+                'phq2' => null,
+                'gad2' => null,
             ]
         );
 
@@ -62,8 +62,8 @@ class WeeklyCheckinController extends Controller
             'interference' => $weeklyCheckin->interference,
             'otc_use' => $weeklyCheckin->otc_use,
             'otc_improved' => $weeklyCheckin->otc_improved,
-            'phq2' => $weeklyCheckin->phq2,
-            'gad2' => $weeklyCheckin->gad2,
+            'phq2' => null,
+            'gad2' => null,
         ];
         $evaluation = $todayLog
             ? $updater->update($request->user(), $todayLog, $weeklyData, $request)

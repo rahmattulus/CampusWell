@@ -146,13 +146,31 @@ class ConsultationController extends Controller
         $formattedRecommendations = "Tindak Lanjut: {$recLabel}"
             .(! empty($validated['follow_up_date']) ? " (Jadwal Kontrol: {$validated['follow_up_date']})" : '')
             ."\n".trim($validated['recommendation_notes']);
+        $learningUnavailableReason = null;
 
-        DB::transaction(function () use ($ticket, $doctorUser, $validated, $finalDiagnosis, $recLabel, $formattedNotes, $formattedRecommendations, $request, $cbrMatcher, $evaluator) {
+        DB::transaction(function () use ($ticket, $doctorUser, $validated, $finalDiagnosis, $recLabel, $formattedNotes, $formattedRecommendations, $request, $cbrMatcher, $evaluator, &$learningUnavailableReason) {
             $lockedTicket = ConsultTicket::query()
                 ->whereKey($ticket->id)
                 ->where('status', 'active')
                 ->lockForUpdate()
                 ->firstOrFail();
+            $learningRequested = (bool) ($validated['learning_flag'] ?? false);
+            $timeline = $learningRequested && $lockedTicket->consent_share_data
+                ? HabitLog::query()
+                    ->where('user_id', $lockedTicket->student_id)
+                    ->orderByDesc('date')
+                    ->take(7)
+                    ->get()
+                    ->reverse()
+                    ->values()
+                : collect();
+            $learningFlag = $learningRequested && $lockedTicket->consent_share_data && $timeline->isNotEmpty();
+
+            if ($learningRequested && ! $lockedTicket->consent_share_data) {
+                $learningUnavailableReason = 'kasus tidak dikirim untuk pembelajaran karena persetujuan berbagi data tidak diberikan.';
+            } elseif ($learningRequested && $timeline->isEmpty()) {
+                $learningUnavailableReason = 'kasus tidak dikirim untuk pembelajaran karena tidak ada catatan harian.';
+            }
 
             MedicalRecord::updateOrCreate(
                 ['ticket_id' => $lockedTicket->id],
@@ -161,7 +179,7 @@ class ConsultationController extends Controller
                     'student_id' => $lockedTicket->student_id,
                     'clinical_notes' => $formattedNotes,
                     'recommendations' => $formattedRecommendations,
-                    'learning_flag' => (bool) ($validated['learning_flag'] ?? false),
+                    'learning_flag' => $learningFlag,
                 ]
             );
 
@@ -178,15 +196,7 @@ class ConsultationController extends Controller
                 'created_at' => now(),
             ]);
 
-            if ((bool) ($validated['learning_flag'] ?? false)) {
-                $timeline = HabitLog::query()
-                    ->where('user_id', $lockedTicket->student_id)
-                    ->orderByDesc('date')
-                    ->take(7)
-                    ->get()
-                    ->reverse()
-                    ->values()
-                    ->all();
+            if ($learningFlag) {
                 $evaluation = $lockedTicket->evaluation()->first();
 
                 CdsCase::updateOrCreate(
@@ -194,7 +204,7 @@ class ConsultationController extends Controller
                     [
                         'source' => 'consultation',
                         'status' => 'pending_review',
-                        'features' => $cbrMatcher->featureVector($timeline, $evaluator->cbrConfig()),
+                        'features' => $cbrMatcher->featureVector($timeline->all(), $evaluator->cbrConfig()),
                         'outcome' => $evaluation?->final_level ?? 'NORMAL',
                         'doctor_diagnosis' => $finalDiagnosis,
                         'validated_by' => null,
@@ -213,7 +223,7 @@ class ConsultationController extends Controller
                     'final_diagnosis' => $finalDiagnosis,
                     'recommendation_type' => $validated['recommendation_type'],
                     'follow_up_date' => $validated['follow_up_date'] ?? null,
-                    'learning_flag' => (bool) ($validated['learning_flag'] ?? false),
+                    'learning_flag' => $learningFlag,
                 ],
                 'ip_address' => $request->ip(),
                 'created_at' => now(),
@@ -222,6 +232,11 @@ class ConsultationController extends Controller
 
         return redirect()
             ->route('doctor.consultation.show', $ticket)
-            ->with('success', 'Sesi konsultasi berhasil ditutup dan rekam medis telah disimpan.');
+            ->with(
+                'success',
+                $learningUnavailableReason === null
+                    ? 'Sesi konsultasi berhasil ditutup dan rekam medis telah disimpan.'
+                    : 'Sesi ditutup, tetapi '.$learningUnavailableReason
+            );
     }
 }

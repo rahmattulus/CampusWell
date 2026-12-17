@@ -17,81 +17,97 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         // 1. Akun Admin
-        $admin = User::create([
-            'name' => 'Admin IT CampusWell',
-            'email' => 'admin@campuswell.ac.id',
-            'role' => 'admin',
-            'verification_status' => 'verified',
-            'password' => Hash::make('password'),
-            'email_verified_at' => now(),
-        ]);
+        $admin = User::updateOrCreate(
+            ['email' => 'admin@campuswell.ac.id'],
+            [
+                'name' => 'Admin IT CampusWell',
+                'role' => 'admin',
+                'verification_status' => 'verified',
+                'password' => Hash::make('password'),
+                'email_verified_at' => now(),
+            ]
+        );
 
         // 2. Akun Dokter
-        $drSarah = User::create([
-            'name' => 'dr. Sarah Paramita, Sp.PD',
-            'email' => 'dr.sarah@campuswell.ac.id',
-            'role' => 'doctor',
-            'verification_status' => 'verified',
-            'password' => Hash::make('password'),
-            'email_verified_at' => now(),
-        ]);
+        $drSarah = User::updateOrCreate(
+            ['email' => 'dr.sarah@campuswell.ac.id'],
+            [
+                'name' => 'dr. Sarah Wijaya',
+                'role' => 'doctor',
+                'verification_status' => 'verified',
+                'password' => Hash::make('password'),
+                'email_verified_at' => now(),
+            ]
+        );
 
-        Doctor::create([
-            'user_id' => $drSarah->id,
-            'specialization' => 'Dokter Spesialis Penyakit Dalam',
-            'sip_number' => 'SIP/123/2024',
-            'practice_schedule' => 'Senin - Kamis, 08:00 - 14:00 WIB',
-            'is_online' => true,
-        ]);
+        Doctor::updateOrCreate(
+            ['user_id' => $drSarah->id],
+            [
+                'specialization' => 'Dokter Umum Klinik Kampus',
+                'sip_number' => 'SIP/123/2024',
+                'practice_schedule' => 'Senin - Jumat, 08:00 - 15:00',
+                'is_online' => true,
+            ]
+        );
 
-        $drBudi = User::create([
-            'name' => 'dr. Budi Santoso',
-            'email' => 'dr.budi@campuswell.ac.id',
-            'role' => 'doctor',
-            'verification_status' => 'verified',
-            'password' => Hash::make('password'),
-            'email_verified_at' => now(),
-        ]);
+        $drBudi = User::updateOrCreate(
+            ['email' => 'dr.budi@campuswell.ac.id'],
+            [
+                'name' => 'dr. Budi Santoso',
+                'role' => 'doctor',
+                'verification_status' => 'verified',
+                'password' => Hash::make('password'),
+                'email_verified_at' => now(),
+            ]
+        );
 
-        Doctor::create([
-            'user_id' => $drBudi->id,
-            'specialization' => 'Dokter Umum Klinik Kampus',
-            'sip_number' => 'SIP/456/2024',
-            'practice_schedule' => 'Selasa - Jumat, 10:00 - 16:00 WIB',
-            'is_online' => false,
-        ]);
+        Doctor::updateOrCreate(
+            ['user_id' => $drBudi->id],
+            [
+                'specialization' => 'Dokter Umum Klinik Kampus',
+                'sip_number' => 'SIP/456/2024',
+                'practice_schedule' => 'Selasa - Jumat, 10:00 - 16:00 WIB',
+                'is_online' => false,
+            ]
+        );
 
         // 3. Akun Mahasiswa
-        $studentAhmad = User::create([
-            'name' => 'Ahmad Fauzi',
-            'nim' => '2201011001',
-            'email' => 'ahmad.fauzi@student.ac.id',
-            'role' => 'student',
-            'verification_status' => 'verified',
-            'password' => Hash::make('password'),
-            'email_verified_at' => now(),
-        ]);
+        $studentAhmad = User::updateOrCreate(
+            ['email' => 'ahmad.fauzi@student.ac.id'],
+            [
+                'name' => 'Ahmad Fauzi',
+                'nim' => '2201011001',
+                'role' => 'student',
+                'verification_status' => 'verified',
+                'password' => Hash::make('password'),
+                'email_verified_at' => now(),
+            ]
+        );
 
-        UserProfile::create([
-            'user_id' => $studentAhmad->id,
-            'p1_gastric_history' => 'Ya',
-            'p2_smoking' => 'Tidak',
-            'p3_nsaid_usage' => 'Kadang',
-            'p5_ulcer_history' => 'Tidak',
-            'p6_corticosteroid_usage' => 'Tidak',
-            'p7_alcohol_usage' => 'Tidak',
-            'c4_comorbidities' => null,
-            'consent_at' => now(),
-        ]);
+        UserProfile::updateOrCreate(
+            ['user_id' => $studentAhmad->id],
+            [
+                'p1_gastric_history' => 'Ya',
+                'p2_smoking' => 'Tidak',
+                'p3_nsaid_usage' => 'Kadang',
+                'p5_ulcer_history' => 'Tidak',
+                'p6_corticosteroid_usage' => 'Tidak',
+                'p7_alcohol_usage' => 'Tidak',
+                'c4_comorbidities' => null,
+                'consent_at' => now(),
+            ]
+        );
 
-        User::create([
-            'name' => 'Siti Rahma',
-            'nim' => '2201011002',
-            'email' => 'siti.rahma@student.ac.id',
-            'role' => 'student',
-            'verification_status' => 'pending',
-            'password' => Hash::make('password'),
-        ]);
+        User::updateOrCreate(
+            ['email' => 'siti.rahma@student.ac.id'],
+            [
+                'name' => 'Siti Rahma',
+                'nim' => '2201011002',
+                'role' => 'student',
+                'verification_status' => 'pending',
+                'password' => Hash::make('password'),
+            ]
+        );
 
         // 4. Inisialisasi Versi Konfigurasi CDS v2.2.0
         $configPath = config_path('cds_config.json');
@@ -184,9 +200,20 @@ class DatabaseSeeder extends Seeder
         ];
 
         foreach ($sampleLogs as $log) {
-            HabitLog::create([
-                'user_id' => $studentAhmad->id,
-                'date' => Carbon::now()->subDays($log['days_ago'])->toDateString(),
+            $date = Carbon::now()->subDays($log['days_ago'])->toDateString();
+            $habitLog = HabitLog::query()
+                ->where('user_id', $studentAhmad->id)
+                ->whereDate('date', $date)
+                ->first();
+
+            if ($habitLog === null) {
+                $habitLog = new HabitLog([
+                    'user_id' => $studentAhmad->id,
+                    'date' => $date,
+                ]);
+            }
+
+            $habitLog->fill([
                 'sleep_hours' => $log['sleep_hours'],
                 'meal_freq' => $log['meal_freq'],
                 'food_categories' => $log['food_categories'],
@@ -195,6 +222,7 @@ class DatabaseSeeder extends Seeder
                 'complaints' => $log['complaints'],
                 'freshness' => $log['freshness'],
             ]);
+            $habitLog->save();
         }
     }
 }

@@ -25,7 +25,7 @@ class AuditLog extends Model
     protected function casts(): array
     {
         return [
-            'details' => 'array',
+            'details' => 'encrypted:array',
             'created_at' => 'datetime',
         ];
     }
@@ -35,4 +35,3 @@ class AuditLog extends Model
         return $this->belongsTo(User::class, 'actor_id');
     }
 }
-

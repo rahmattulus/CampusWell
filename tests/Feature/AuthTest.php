@@ -27,6 +27,14 @@ class AuthTest extends TestCase
 
         $response->assertStatus(200);
         $response->assertSee('Masuk Staf Klinik');
+        $response->assertDontSee('Akun Demo Staf');
+    }
+
+    public function test_login_screen_does_not_show_demo_account_fill_buttons(): void
+    {
+        $this->get('/login')
+            ->assertOk()
+            ->assertDontSee('Akun Uji Coba Cepat');
     }
 
     public function test_authenticated_student_cannot_create_a_login_page_redirect_loop(): void
@@ -191,6 +199,55 @@ class AuthTest extends TestCase
 
         $this->assertGuest();
         $response->assertRedirect('/login');
+    }
+
+    public function test_deactivated_staff_is_logged_out_when_using_an_existing_session(): void
+    {
+        $doctor = User::factory()->create([
+            'role' => 'doctor',
+            'verification_status' => 'verified',
+        ]);
+
+        $this->actingAs($doctor)
+            ->get(route('doctor.dashboard'))
+            ->assertOk();
+
+        $doctor->update(['verification_status' => 'rejected']);
+
+        $this->get(route('doctor.dashboard'))
+            ->assertRedirect(route('login.staff'));
+
+        $this->assertGuest();
+
+        $admin = User::factory()->create([
+            'role' => 'admin',
+            'verification_status' => 'verified',
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('admin.dashboard'))
+            ->assertOk();
+
+        $admin->update(['verification_status' => 'rejected']);
+
+        $this->get(route('admin.dashboard'))
+            ->assertRedirect(route('login.staff'));
+
+        $this->assertGuest();
+    }
+
+    public function test_rejected_student_is_logged_out_when_using_an_existing_session(): void
+    {
+        $student = User::factory()->create([
+            'role' => 'student',
+            'verification_status' => 'rejected',
+        ]);
+
+        $this->actingAs($student)
+            ->get(route('student.home'))
+            ->assertRedirect(route('login'));
+
+        $this->assertGuest();
     }
 
     public function test_student_can_register_with_two_step_profile_and_consent(): void

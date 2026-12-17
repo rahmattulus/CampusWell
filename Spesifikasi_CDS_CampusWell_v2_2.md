@@ -134,6 +134,8 @@ Kartu check-in di Beranda muncul bila sudah ≥ 7 hari sejak check-in terakhir. 
 
 PHQ-2 dan GAD-2 tidak menyimpulkan kondisi jiwa. Skor PHQ-2 ≥ 3 atau GAD-2 ≥ 3 hanya menampilkan **kartu arahan ke layanan konseling kampus** dan masuk konteks dokter (bila disetujui). Tidak mengubah level. Gunakan versi bahasa Indonesia yang tervalidasi dan pastikan rujukan konseling nyata tersedia sebelum fitur dinyalakan. Berat badan: tanpa target, tanpa pujian penurunan, dan tidak menampilkan kategori IMT. Penurunan ≥ 5% terhadap entri terawal dalam 180 hari memicu RF-05.
 
+**Status implementasi saat ini:** K1–K3 dan aturan M-W1/M-W2/M-W3 aktif. K4/K5 disembunyikan dan skor ditolak oleh endpoint sampai instrumen bahasa Indonesia tervalidasi serta rujukan konseling nyata dikonfirmasi; skor lama tidak dipakai pada evaluasi check-in atau log harian. Jawaban check-in, payload detail evaluasi/safety, kasus CBR, dan detail audit dienkripsi di tingkat kolom; klasifikasi akhir, skor F/M, dan ID aturan tetap plaintext untuk filter/dashboard.
+
 ### 3.5 Fitur turunan otomatis
 
 | Kode | Turunan | Dipakai oleh |
@@ -442,7 +444,7 @@ Seluruh hasil dihitung dengan implementasi referensi aturan v2.2 (`cds_v2_2_refe
 | 22 | `heartburn` (keparahan 2), durasi 1–3 bulan, makan 3× Netral | 0 | 1 | `PERLU_PERHATIAN` (M-K1, M-D) |
 | 23 | `perih` (keparahan 2) pada 2 hari dari 7 termasuk hari ini; check-in: mengganggu 1–2 hari | 0 | 1 | `PERLU_PERHATIAN` (M-K1, M-W1) |
 | 24 | `perih`, makan 2×, Pedas, `gejala_baru` + `kontak_sakit` | 0 | 5 | `PERLU_PERHATIAN`, `acute_hint` = true |
-| 25 | Check-in: PHQ-2 = 4, hari lain normal | 0 | 0 | `NORMAL` + `counseling_referral` = true |
+| 25 | Skor PHQ-2 lama = 4 (diabaikan karena K4/K5 nonaktif), hari lain normal | 0 | 0 | `NORMAL` + `counseling_referral` = false |
 | 26 | Hari ini `perih` (keparahan 2); check-in: obat bebas rutin, belum membaik | 0 | 1 | `PERLU_PERHATIAN` (M-K1, M-W2) |
 | 27 | Merokok + NSAID hari ini, makan 3×, tanpa keluhan | 0 | 0 | `NORMAL` (pemicu tidak dihitung tanpa keluhan) |
 | 28 | `perih` + NSAID hari ini, makan 3× Netral | 0 | 3 | `PERHATIAN_MANDIRI` |

@@ -25,7 +25,9 @@ class CdsCase extends Model
     protected function casts(): array
     {
         return [
-            'features' => 'array',
+            'features' => 'encrypted:array',
+            'doctor_diagnosis' => 'encrypted',
+            'expert_label' => 'encrypted',
         ];
     }
 

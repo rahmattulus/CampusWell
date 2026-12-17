@@ -26,9 +26,11 @@ class WeeklyCheckin extends Model
     {
         return [
             'week_start' => 'date',
-            'otc_improved' => 'boolean',
-            'phq2' => 'integer',
-            'gad2' => 'integer',
+            'interference' => 'encrypted',
+            'otc_use' => 'encrypted',
+            'otc_improved' => 'encrypted',
+            'phq2' => 'encrypted',
+            'gad2' => 'encrypted',
         ];
     }
 
